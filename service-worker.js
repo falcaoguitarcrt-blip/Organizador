@@ -26,6 +26,8 @@ self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET') return;
   const url=new URL(e.request.url);
   if(url.origin!==self.location.origin) return;
+  // O organizador de trabalho (pasta trabalho/) é um app separado: não interceptar nem cachear.
+  if(url.pathname.includes('/trabalho/')) return;
   if(e.request.mode==='navigate'){
     e.respondWith(fetch(e.request,{cache:'no-store'}).then(patchResponse).then(async r=>{caches.open(CACHE_NAME).then(c=>c.put('./index.html',r.clone())).catch(()=>{});return r}).catch(()=>caches.match('./index.html')));
     return;
