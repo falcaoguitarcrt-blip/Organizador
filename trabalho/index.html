@@ -76,6 +76,17 @@ header.top{display:grid;grid-template-columns:1fr 290px;gap:18px;background:var(
 .seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:2px}
 .seg button{border:none;background:transparent;padding:6px 12px}
 .seg button.on{background:var(--accent);color:var(--accent-ink)}
+#ctx{position:fixed;z-index:90;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.35);padding:6px;width:270px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto}
+#ctx .cxh{font-family:Outfit,sans-serif;font-weight:600;font-size:13px;padding:6px 8px 8px;border-bottom:1px solid var(--line);margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ctx>button{display:flex;width:100%;text-align:left;border:none;background:transparent;padding:7px 8px;border-radius:8px;font-size:13px;gap:8px}
+#ctx>button:hover,#ctx>button:focus-visible{background:var(--panel2)}
+#ctx>button.dangerx{color:var(--red)}
+#ctx .cxl{font-size:11px;color:var(--muted);padding:6px 8px 3px;text-transform:uppercase;letter-spacing:.04em}
+#ctx .cxrow{display:flex;flex-wrap:wrap;gap:4px;padding:0 6px 4px}
+#ctx .cxrow button{padding:4px 8px;font-size:12px;border-radius:999px;display:inline-flex;align-items:center;gap:5px}
+#ctx .cxrow button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+#ctx .cxrow i{width:7px;height:7px;border-radius:50%;display:inline-block}
+#ctx hr{border:none;border-top:1px solid var(--line);margin:4px 0}
 .areaseg{flex-wrap:wrap;margin:8px 0 2px}.areaseg button{display:inline-flex;align-items:center;gap:6px}.areaseg i,.achip i{width:8px;height:8px;border-radius:50%;display:inline-block}
 .achip{display:inline-flex;align-items:center;gap:5px;font-family:Outfit,sans-serif;font-size:11px;color:var(--muted)}
 .toolbar select{width:auto}
@@ -228,6 +239,7 @@ button.dangerb{background:var(--red);border-color:var(--red);color:#fff}
 <div class="wrap" id="app"></div>
 <div id="modal" class="modal" hidden></div>
 <div id="ask" class="modal" hidden></div>
+<div id="ctx" hidden role="menu"></div>
 <div id="toast"></div>
 
 <script>
@@ -579,7 +591,7 @@ function vPlan(){
       <label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--text)"><input type="checkbox" data-change="rot" ${UI.rot?'checked':''}> Mostrar rotinas</label>
       <button class="sm" data-act="goToday">Hoje</button>
       <span class="grow"></span>
-      <span class="muted small">${fmtMin(min)} planejadas · ${dn}/${tot} concluídas · arraste pelo ⠿</span></div>
+      <span class="muted small">${fmtMin(min)} planejadas · ${dn}/${tot} concluídas · arraste pelo ⠿ · ${matchMedia('(pointer:coarse)').matches?'toque e segure':'botão direito'} para mais opções</span></div>
     ${UI.view==='dia'?body:`<div class="board">${body}</div>`}`;
 }
 function vDay(ws){
@@ -623,7 +635,7 @@ function vProj(){
     const prox=abertas.map(x=>x.prazo||x.data).filter(Boolean).sort()[0];
     const rots=S.rotinas.filter(r=>fam.includes(r.projetoId)&&r.ativo).length;
     const subs=kids(p.id).map(k=>{const n=S.tarefas.filter(x=>x.projetoId===k.id&&!x.rotinaId&&!isDone(x)).length;return `<span class="subchip">${h(k.nome)} <i>${n}</i><button class="icon" data-act="editProj" data-id="${k.id}" title="Editar subprojeto">✎</button></span>`}).join('');
-    return `<div class="panel"><h3><span class="tag" style="background:${p.cor}">${h(p.nome)}</span>${!UI.area?areaChip({projetoId:p.id}):''}<span class="grow" style="flex:1"></span><button class="icon" data-act="editProj" data-id="${p.id}" title="Editar">✎</button></h3>
+    return `<div class="panel" data-ctx="proj" data-cid="${p.id}"><h3><span class="tag" style="background:${p.cor}">${h(p.nome)}</span>${!UI.area?areaChip({projetoId:p.id}):''}<span class="grow" style="flex:1"></span><button class="icon" data-act="editProj" data-id="${p.id}" title="Editar">✎</button></h3>
       <div class="pbar"><div style="width:${pc}%"></div></div>
       <div class="row small muted"><span>${pc}% · ${dn}/${ts.length} tarefas</span><span class="grow"></span><span class="${prox&&prox<t?'red':''}">${prox?'Próximo prazo: '+brY(prox):'Sem prazo aberto'}</span></div>
       ${rots?`<div class="small muted" style="margin-top:2px">${rots} rotina(s)</div>`:''}
@@ -641,7 +653,7 @@ function freqText(r){
 function vRot(){
   return `<div class="sect"><h2>Rotinas</h2><span class="grow" style="flex:1"></span><button class="pri sm" data-act="newRot">+ Rotina</button></div>
   <p class="muted small" style="margin-top:0">As rotinas geram cartões automaticamente no planejamento, nos dias certos. Pausar uma rotina para de gerar novos cartões.</p>
-  <div class="list">${S.rotinas.filter(inArea).map(r=>{return `<div class="item ${r.ativo?'':'res'}"><div class="row">${hasProj(r.projetoId)?`<span class="tag" style="background:${projColor(r.projetoId)}">${h(projLabel(r.projetoId))}</span>`:''}${!UI.area?areaChip(r):''}<span class="ptag ${r.prioridade}"><i style="background:${prio(r.prioridade)[2]}"></i>${prio(r.prioridade)[1]}</span><b class="grow" style="flex:1;min-width:200px">${h(r.titulo)}</b>
+  <div class="list">${S.rotinas.filter(inArea).map(r=>{return `<div class="item ${r.ativo?'':'res'}" data-ctx="rot" data-cid="${r.id}"><div class="row">${hasProj(r.projetoId)?`<span class="tag" style="background:${projColor(r.projetoId)}">${h(projLabel(r.projetoId))}</span>`:''}${!UI.area?areaChip(r):''}<span class="ptag ${r.prioridade}"><i style="background:${prio(r.prioridade)[2]}"></i>${prio(r.prioridade)[1]}</span><b class="grow" style="flex:1;min-width:200px">${h(r.titulo)}</b>
     <span class="muted small">${freqText(r)}${r.hora?' · '+h(r.hora):''} · ${fmtMin(r.estimativa)}</span>
     <label style="display:flex;gap:5px;align-items:center;margin:0;color:var(--text)"><input type="checkbox" data-change="rotAtivo" data-id="${r.id}" ${r.ativo?'checked':''}> ativa</label>
     <button class="icon" data-act="editRot" data-id="${r.id}">✎</button><button class="icon danger" data-act="delRot" data-id="${r.id}">✕</button></div>
@@ -652,7 +664,7 @@ function vPen(){
   return `<div class="sect"><h2>Pendências / Follow-ups</h2><span class="grow" style="flex:1"></span><button class="pri sm" data-act="newPen">+ Pendência</button></div>
   <p class="muted small" style="margin-top:0">O que você está esperando de outras pessoas. Fica <span class="red">vermelho</span> quando passa da data de cobrança.</p>
   <div class="list">${L.map(p=>{const venc=!p.resolvida&&p.cobrar&&p.cobrar<t,hoje=!p.resolvida&&p.cobrar===t;
-    return `<div class="item ${venc?'bad':''} ${p.resolvida?'res':''}"><div class="row">${p.os?`<b class="disp">OS ${h(p.os)}</b>`:''}<b class="grow" style="flex:1;min-width:180px">${h(p.oque)}</b>
+    return `<div class="item ${venc?'bad':''} ${p.resolvida?'res':''}" data-ctx="pen" data-cid="${p.id}"><div class="row">${p.os?`<b class="disp">OS ${h(p.os)}</b>`:''}<b class="grow" style="flex:1;min-width:180px">${h(p.oque)}</b>
       ${!UI.area?areaChip(p):''}<span class="small">👤 ${h(p.quem)}</span></div>
       <div class="row small muted" style="margin-top:4px"><span>Desde ${brY(p.desde)} (${Math.max(0,diffD(p.desde,t))} dias)</span><span class="${venc||hoje?'red':''}">${p.resolvida?'Resolvida em '+brY(p.resolvidaEm):('Cobrar em '+brY(p.cobrar)+(venc?' · vencida':hoje?' · hoje':''))}</span>${(p.cobrancas||[]).length?`<span>${p.cobrancas.length} cobrança(s), última ${br(p.cobrancas[p.cobrancas.length-1])}</span>`:''}</div>
       ${p.obs?`<div class="obs">${h(p.obs)}</div>`:''}
@@ -794,6 +806,13 @@ const F=()=>$('#modal form').elements;
 /* ============ ações ============ */
 const task=id=>S.tarefas.find(t=>t.id===id);
 const ACT={
+  ctxStatus:(el,id)=>{const t=task(id);setStatus(t,el.dataset.s);if(t.status==='concluido')toast('Concluída ✓');save()},
+  ctxPrio:(el,id)=>{const t=task(id),v=el.dataset.p;if(t.prioridade!==v){logT(t,'Prioridade: '+prio(t.prioridade)[1]+' → '+prio(v)[1]);t.prioridade=v}save()},
+  ctxMove:(el,id)=>{const t=task(id),to={hoje:today(),amanha:addD(today(),1),seg:addD(monday(today()),7),sem:''}[el.dataset.to];
+    if(t.data!==to){logT(t,'Movida: '+(t.data?br(t.data):'sem dia')+' → '+(to?br(to):'sem dia'));t.data=to;if(!to)t.hora=''}
+    if(to){UI.week=weekIdx(to);UI.dayD=to;draw._jump=true}toast(to?'Movida para '+DOW[dow(to)]+' '+br(to):'Movida para “sem dia”');save()},
+  copyTitle:(el,id)=>{copyText(task(id).titulo).then(()=>toast('Título copiado'))},
+  rotToggle:(el,id)=>{const r=S.rotinas.find(x=>x.id===id);setRotAtivo(r,!r.ativo);toast(r.ativo?'Rotina ativada':'Rotina pausada')},
   tab:el=>{UI.tab=el.dataset.tab;save()},
   week:el=>{UI.week=+el.dataset.i;draw()},
   goToday:()=>{UI.week=weekIdx(today());draw._jump=true;draw()},
@@ -871,7 +890,7 @@ const CHG={
   tipo:el=>{task(el.dataset.id).tipo=el.value;save()},
   filtro:el=>{UI.filtro=el.value;save()},
   rot:el=>{UI.rot=el.checked;save()},
-  rotAtivo:el=>{const r=S.rotinas.find(x=>x.id===el.dataset.id);r.ativo=el.checked;if(!r.ativo)S.tarefas=S.tarefas.filter(t=>!(t.rotinaId===r.id&&t.data>=today()&&t.status==='afazer'&&(delete S.gen[r.id+'|'+t.data],true)));save()},
+  rotAtivo:el=>{setRotAtivo(S.rotinas.find(x=>x.id===el.dataset.id),el.checked)},
   freq:el=>{el.form.dataset.freq=el.value},
   projArea:el=>{if(el.value&&el.form.area)el.form.area.value=areaOfProj(el.value)},
   hoDia:el=>{const d=+el.dataset.d,s=S.settings;s.hoDias=(s.hoDias||[]).filter(x=>x!==d);if(el.checked)s.hoDias.push(d);save()},
@@ -884,6 +903,42 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
 document.addEventListener('change',e=>{const el=e.target.closest('[data-change]');if(el&&CHG[el.dataset.change])CHG[el.dataset.change](el,e);
   if(e.target.dataset.input==='set'&&['inicio','almocoIni','almocoFim','jornada','jornadaNova','folga','maxGrandes','titulo','nome','cargo','empresa','hoSextaRef','jornadaNovaDesde'].includes(e.target.dataset.k)){if(['jornada','jornadaNova'].includes(e.target.dataset.k)){e.target.value=hhmm(parseHM(e.target.value));S.settings[e.target.dataset.k]=e.target.value}save()}});
 document.addEventListener('input',e=>{const el=e.target.closest('[data-input]');if(el&&INP[el.dataset.input])INP[el.dataset.input](el,e)});
+
+function setRotAtivo(r,on){r.ativo=on;if(!on)S.tarefas=S.tarefas.filter(t=>!(t.rotinaId===r.id&&t.data>=today()&&t.status==='afazer'&&(delete S.gen[r.id+'|'+t.data],true)));save()}
+
+/* ============ menu de contexto (botão direito / tocar e segurar) ============ */
+function ctxHtml(kind,id){
+  const b=(act,label,extra='')=>`<button role="menuitem" data-act="${act}" data-id="${id}" ${extra}>${label}</button>`;
+  if(kind==='task'){const t=task(id);if(!t)return '';
+    return `<div class="cxh" title="${h(t.titulo)}">${h(t.titulo)}</div>${b('editTask','✎ Editar')}${b('toggleCard',UI.open[id]?'▴ Fechar detalhes':'▾ Ver detalhes / checklist')}
+    <div class="cxl">Status</div><div class="cxrow">${STATUS.map(s=>`<button class="${t.status===s[0]?'on':''}" data-act="ctxStatus" data-id="${id}" data-s="${s[0]}"><i style="background:${s[2]}"></i>${s[1]}</button>`).join('')}</div>
+    <div class="cxl">Prioridade</div><div class="cxrow">${PRIO.map(p=>`<button class="${t.prioridade===p[0]?'on':''}" data-act="ctxPrio" data-id="${id}" data-p="${p[0]}"><i style="background:${p[2]}"></i>${p[1]}</button>`).join('')}</div>
+    <div class="cxl">Mover para</div><div class="cxrow">${[['hoje','Hoje'],['amanha','Amanhã'],['seg','Próxima segunda'],['sem','Sem dia']].map(m=>`<button data-act="ctxMove" data-id="${id}" data-to="${m[0]}">${m[1]}</button>`).join('')}</div><hr>
+    ${b('dupTask','⧉ Duplicar')}${t.rotinaId?'':b('makeRec','↻ Tornar recorrente')}${b('copyTitle','📋 Copiar título')}<hr>${b('delTask','✕ Excluir','class="dangerx"')}`}
+  if(kind==='pen'){const p=S.pendencias.find(x=>x.id===id);if(!p)return '';
+    return `<div class="cxh" title="${h(p.oque)}">${h(p.oque)}</div>${b('editPen','✎ Editar')}${p.resolvida?b('penReabrir','↺ Reabrir'):b('penCobrei','✓ Cobrei hoje')+b('penResolver','✔ Marcar como resolvida')+b('penCopiar','⧉ Copiar mensagem de encerramento')}${b('toggleCard',UI.open[id]?'▴ Fechar histórico':'▾ Ver histórico')}<hr>${b('delPen','✕ Excluir','class="dangerx"')}`}
+  if(kind==='rot'){const r=S.rotinas.find(x=>x.id===id);if(!r)return '';
+    return `<div class="cxh" title="${h(r.titulo)}">${h(r.titulo)}</div>${b('editRot','✎ Editar')}${b('rotToggle',r.ativo?'⏸ Pausar rotina':'▶ Ativar rotina')}<hr>${b('delRot','✕ Excluir','class="dangerx"')}`}
+  if(kind==='proj'){const p=S.projetos.find(x=>x.id===id);if(!p)return '';
+    return `<div class="cxh">${h(p.nome)}</div>${b('editProj','✎ Editar')}<button role="menuitem" data-act="newTask" data-p="${id}">+ Tarefa neste projeto</button>${p.parentId?'':`<button role="menuitem" data-act="newProj" data-parent="${id}">+ Subprojeto</button>`}<hr>${b('delProj','✕ Excluir','class="dangerx"')}`}
+  return '';
+}
+function ctxTarget(el){const c=el.closest('.card[data-id]:not(.ghost)');if(c)return ['task',c.dataset.id];const x=el.closest('[data-ctx]');return x?[x.dataset.ctx,x.dataset.cid]:null}
+function openCtx(kind,id,x,y){const m=$('#ctx'),html=ctxHtml(kind,id);if(!html)return;m.innerHTML=html;m.hidden=false;
+  const r=m.getBoundingClientRect();m.style.left=Math.max(8,Math.min(x,innerWidth-r.width-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-r.height-8))+'px';openCtx.at=Date.now()}
+function hideCtx(){const m=$('#ctx');if(!m.hidden){m.hidden=true;m.innerHTML=''}}
+document.addEventListener('contextmenu',e=>{if(e.target.closest('input,textarea,select,a,#modal,#ask,#ctx'))return;const tg=ctxTarget(e.target);if(!tg){hideCtx();return}
+  e.preventDefault();if(Date.now()-(openCtx.at||0)<700&&!$('#ctx').hidden)return;openCtx(tg[0],tg[1],e.clientX,e.clientY)});
+document.addEventListener('click',e=>{const m=$('#ctx');if(m.hidden)return;if(!m.contains(e.target)){e.stopPropagation();e.preventDefault();hideCtx();return}
+  if(e.target.closest('[data-act]'))setTimeout(hideCtx,0)},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideCtx()});
+addEventListener('scroll',()=>{if(Date.now()-(openCtx.at||0)>300)hideCtx()},true);addEventListener('resize',hideCtx);
+// tocar e segurar (iPhone/iPad não disparam o botão direito)
+let lp=null;
+document.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||e.target.closest('[data-grip],input,textarea,select,a,button,#ctx'))return;const tg=ctxTarget(e.target);if(!tg)return;
+  lp={x:e.clientX,y:e.clientY,t:setTimeout(()=>{openCtx(tg[0],tg[1],lp.x,lp.y);lp.fired=true;if(navigator.vibrate)navigator.vibrate(15)},550)}});
+document.addEventListener('pointermove',e=>{if(lp&&!lp.fired&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>10){clearTimeout(lp.t);lp=null}});
+['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>{if(lp){clearTimeout(lp.t);if(lp.fired)openCtx.at=Date.now();lp=null}}));
 
 /* ============ arrastar e soltar (mouse e toque) ============ */
 let drag=null;
