@@ -478,15 +478,13 @@ function draw(){
   window.scrollTo(0,y);
 }
 function header(){
-  const s=S.settings,t=today(),pp=proximoPrazo();
+  const s=S.settings,t=today();
   const hj=S.tarefas.filter(x=>x.data===t&&inArea(x)),hjd=hj.filter(isDone).length,at=atrasadas().length,pc=pendCobrar().length;
   const carga=plannedMin(t),disp=isWork(t)?disponivel(t):0;
-  const dias=pp?diffD(t,pp.data):null;
   return `<header class="top"><div>
     <h1 class="ttl">${h(s.titulo)}</h1>
     <div class="sub">${h(s.nome)} · ${h(s.cargo)} · ${h(s.empresa)}</div>
     <div class="seg areaseg"><button class="${!UI.area?'on':''}" data-act="setArea" data-a="">Todos</button>${AREAS.map(a=>`<button class="${UI.area===a[0]?'on':''}" data-act="setArea" data-a="${a[0]}"><i style="background:${a[2]}"></i>${h(a[1])}</button>`).join('')}</div>
-    ${pp?`<div class="count"><span class="n">${dias}</span><span class="l">${dias===0?'<b>é hoje</b>':(dias===1?'dia para':'dias para')} <b>${h(pp.titulo)}</b><br><span class="muted small">${DOWL[dow(pp.data)]}, ${brY(pp.data)}</span></span></div>`:''}
     <div class="chips">
       <span class="chip">${DOWL[dow(t)]}, ${brY(t)} · <b>${hoLabel[hoOf(t)]}</b></span>
       <span class="chip">Hoje: <b>${hj.length}</b> tarefas · <b>${hjd}</b> concluídas</span>
