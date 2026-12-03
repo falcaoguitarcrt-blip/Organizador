@@ -76,6 +76,8 @@ header.top{display:grid;grid-template-columns:1fr 290px;gap:18px;background:var(
 .seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:2px}
 .seg button{border:none;background:transparent;padding:6px 12px}
 .seg button.on{background:var(--accent);color:var(--accent-ink)}
+.areaseg{flex-wrap:wrap;margin:8px 0 2px}.areaseg button{display:inline-flex;align-items:center;gap:6px}.areaseg i,.achip i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.achip{display:inline-flex;align-items:center;gap:5px;font-family:Outfit,sans-serif;font-size:11px;color:var(--muted)}
 .toolbar select{width:auto}
 /* board */
 .board{display:flex;gap:10px;overflow-x:auto;padding-bottom:10px;align-items:flex-start;scroll-snap-type:x proximity}
@@ -227,7 +229,7 @@ button.dangerb{background:var(--red);border-color:var(--red);color:#fff}
 <div id="modal" class="modal" hidden></div>
 <div id="ask" class="modal" hidden></div>
 <div id="toast"></div>
-<button id="fab" data-act="quickNote" title="Captura rápida">+ Anotar</button>
+
 <script>
 "use strict";
 /* ============ constantes ============ */
@@ -300,7 +302,6 @@ function seed(){
       modeloEnc:'Prezado(a) {solicitante},\n\nConsiderando que não houve retorno à OS {os} ({assunto}) desde {desde}, estamos encerrando esta Ordem de Serviço.\nCaso a demanda ainda seja necessária, gentileza abrir uma nova OS com as informações solicitadas.\n\nAtenciosamente,\n{nome}\nRegras e Parametrização · Unimed São Carlos'},
     projetos:P,tarefas:[],gen:{},reunioes:[],pendencias:[],tempo:{},inbox:[],hoOverride:{},
     marcos:[
-      {id:uid(),titulo:'Início da escala 5x2',data:'2026-12-16'},
       {id:uid(),titulo:'Banco de horas',data:'2027-09-06'},
       {id:uid(),titulo:'Férias (08 a 22/09)',data:'2027-09-08'},
       {id:uid(),titulo:'Volta das férias',data:'2027-09-23'}
@@ -363,20 +364,40 @@ function migrate(s){
     s.pendencias.forEach(p=>{p.log=p.log||[]});
     s.v=2;
   }
+  if(s.v<3){
+    s.projetos=[];
+    s.tarefas.forEach(t=>{t.projetoId='';t.area=t.area||'unimed'});
+    s.rotinas.forEach(r=>{r.projetoId='';r.area=r.area||'unimed';r.checklist=(r.checklist||[]).filter(x=>!/Tempo de trabalho/i.test(x))});
+    (s.reunioes||[]).forEach(r=>{r.projetoId=''});
+    s.pendencias.forEach(p=>{p.area=p.area||'unimed'});
+    s.marcos=(s.marcos||[]).filter(m=>!/escala\s*5x2/i.test(m.titulo));
+    s.v=3;
+  }
   return s;
 }
 /* ============ estado ============ */
 function load(){try{const r=localStorage.getItem(KEY);if(r)return migrate(JSON.parse(r))}catch(e){}return null}
 let S=load()||seed();
-let UI={tab:'plan',week:weekIdx(today()),view:'dias',dayD:today(),filtro:'',rot:true,tempoDay:nextWork(today())>addD(monday(today()),4)?monday(today()):(isWork(today())?today():monday(today())),cal:today().slice(0,7),open:{}};
+let UI={tab:'plan',week:weekIdx(today()),view:'dias',dayD:today(),filtro:'',area:'',rot:true,tempoDay:nextWork(today())>addD(monday(today()),4)?monday(today()):(isWork(today())?today():monday(today())),cal:today().slice(0,7),open:{}};
 try{Object.assign(UI,JSON.parse(localStorage.getItem(UIKEY)||'{}'),{week:weekIdx(today()),open:{}})}catch(e){}
-function save(render=true){try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(UIKEY,JSON.stringify({tab:UI.tab,view:UI.view,filtro:UI.filtro,rot:UI.rot}))}catch(e){toast('Não foi possível salvar no navegador — faça um Backup.')}if(render)draw()}
+if(!['plan','proj','rot','pen','est','cfg'].includes(UI.tab))UI.tab='plan';
+function save(render=true){try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(UIKEY,JSON.stringify({tab:UI.tab,view:UI.view,filtro:UI.filtro,area:UI.area,rot:UI.rot}))}catch(e){toast('Não foi possível salvar no navegador — faça um Backup.')}if(render)draw()}
 
 /* ============ regras de domínio ============ */
+const AREAS=[['unimed','Unimed São Carlos','#00995D'],['pessoal','Vida pessoal','#2563EB'],['lazer','Área de Lazer','#D97706'],['igreja','Igreja','#7C3AED']];
+const areaInfo=k=>AREAS.find(a=>a[0]===k)||AREAS[0];
+const hasProj=id=>!!id&&S.projetos.some(p=>p.id===id);
+const areaOfProj=id=>{const p=S.projetos.find(x=>x.id===id);const t=p&&p.parentId?S.projetos.find(x=>x.id===p.parentId):p;return (t&&t.area)||'unimed'};
+const areaOf=x=>hasProj(x.projetoId)?areaOfProj(x.projetoId):(x.area||'unimed');
+const inArea=x=>!UI.area||areaOf(x)===UI.area;
+const isTrab=x=>areaOf(x)==='unimed';
+const areaChip=x=>{const a=areaInfo(areaOf(x));return `<span class="achip" title="${h(a[1])}"><i style="background:${a[2]}"></i>${h(a[1])}</span>`};
+const areaSel=v=>`<select name="area">${AREAS.map(a=>`<option value="${a[0]}" ${a[0]===v?'selected':''}>${h(a[1])}</option>`).join('')}</select>`;
 const proj=id=>S.projetos.find(p=>p.id===id)||{id:'',nome:'Sem projeto',cor:'#64748B'};
 const topId=id=>{const p=S.projetos.find(x=>x.id===id);return p&&p.parentId?p.parentId:id};
 const projLabel=id=>{const p=proj(id);return p.parentId?proj(p.parentId).nome+' › '+p.nome:p.nome};
 const projColor=id=>{const p=proj(id);return p.parentId?proj(p.parentId).cor:p.cor};
+const cardColor=x=>hasProj(x.projetoId)?projColor(x.projetoId):areaInfo(areaOf(x))[2];
 const tops=()=>S.projetos.filter(p=>!p.parentId);
 const kids=id=>S.projetos.filter(p=>p.parentId===id);
 const stLabel=k=>(STATUS.find(s=>s[0]===k)||['',k])[1];
@@ -393,9 +414,9 @@ function hoOf(d){
 }
 const hoLabel={full:'Home office',tarde:'HO à tarde',none:'Presencial'};
 function rotinaMatch(r,d){
-  if(!r.ativo||!isWork(d))return false;
+  if(!r.ativo)return false;
   const w=dow(d);
-  if(r.freq==='diaria')return true;
+  if(r.freq==='diaria')return isWork(d);
   if(r.freq==='semanal')return (r.dias||[]).includes(w);
   if(r.freq==='data')return r.dataFixa===d;
   if(r.freq==='mensal'){
@@ -412,7 +433,7 @@ function ensureRoutines(dates){
       const k=r.id+'|'+d;
       if(S.gen[k]||!rotinaMatch(r,d))continue;
       S.gen[k]=1;ch=true;
-      S.tarefas.push({id:uid(),titulo:r.titulo,projetoId:r.projetoId,prioridade:r.prioridade,tipo:r.tipo,estimativa:+r.estimativa||0,status:'afazer',data:d,hora:r.hora||'',prazo:'',os:r.os||'',solicitante:'',checklist:(r.checklist||[]).map(t=>({t,ok:false})),obs:'',links:[],log:[],rotinaId:r.id,criadaEm:today()});
+      S.tarefas.push({id:uid(),titulo:r.titulo,projetoId:r.projetoId,area:r.area||'unimed',prioridade:r.prioridade,tipo:r.tipo,estimativa:+r.estimativa||0,status:'afazer',data:d,hora:r.hora||'',prazo:'',os:r.os||'',solicitante:'',checklist:(r.checklist||[]).map(t=>({t,ok:false})),obs:'',links:[],log:[],rotinaId:r.id,criadaEm:today()});
     }
   }
   if(ch)save(false);
@@ -421,18 +442,18 @@ const isDone=t=>t.status==='concluido';
 const isLate=t=>!isDone(t)&&!t.rotinaId&&!!t.data&&t.data<today();
 const prazoVencido=t=>!isDone(t)&&!!t.prazo&&t.prazo<today();
 const isMissed=t=>!isDone(t)&&!!t.rotinaId&&!!t.data&&t.data<today();
-const atrasadas=()=>S.tarefas.filter(t=>isLate(t)||(!t.rotinaId&&prazoVencido(t)));
-const plannedMin=(d,excl)=>S.tarefas.filter(t=>t.data===d&&t.id!==excl).reduce((a,t)=>a+(+t.estimativa||0),0);
-const grandes=d=>S.tarefas.filter(t=>t.data===d&&!t.rotinaId&&(+t.estimativa||0)>=60).length;
-const pendCobrar=()=>S.pendencias.filter(p=>!p.resolvida&&p.cobrar&&p.cobrar<=today());
+const atrasadas=()=>S.tarefas.filter(t=>inArea(t)&&(isLate(t)||(!t.rotinaId&&prazoVencido(t))));
+const plannedMin=(d,excl)=>S.tarefas.filter(t=>t.data===d&&t.id!==excl&&isTrab(t)).reduce((a,t)=>a+(+t.estimativa||0),0);
+const grandes=d=>S.tarefas.filter(t=>t.data===d&&isTrab(t)&&!t.rotinaId&&(+t.estimativa||0)>=60).length;
+const pendCobrar=()=>S.pendencias.filter(p=>inArea(p)&&!p.resolvida&&p.cobrar&&p.cobrar<=today());
 function proximoPrazo(){
   const t=today();
   const c=S.marcos.filter(m=>m.data>=t).map(m=>({titulo:m.titulo,data:m.data}));
-  S.tarefas.forEach(x=>{if(!isDone(x)&&x.prazo&&x.prazo>=t&&x.prioridade==='urgente')c.push({titulo:x.titulo,data:x.prazo})});
+  S.tarefas.forEach(x=>{if(inArea(x)&&!isDone(x)&&x.prazo&&x.prazo>=t&&x.prioridade==='urgente')c.push({titulo:x.titulo,data:x.prazo})});
   c.sort((a,b)=>a.data<b.data?-1:1);return c[0];
 }
 function sortTasks(a,b){return (isDone(a)-isDone(b))||((a.hora||'99')<(b.hora||'99')?-1:(a.hora||'99')>(b.hora||'99')?1:0)||(prioRank(a.prioridade)-prioRank(b.prioridade))||((a.rotinaId?0:1)-(b.rotinaId?0:1))||a.titulo.localeCompare(b.titulo)}
-function visible(t){return (!UI.filtro||t.projetoId===UI.filtro||topId(t.projetoId)===UI.filtro)&&(UI.rot||!t.rotinaId)}
+function visible(t){return inArea(t)&&(!UI.filtro||t.projetoId===UI.filtro||topId(t.projetoId)===UI.filtro)&&(UI.rot||!t.rotinaId)}
 function setStatus(t,s){if(t.status&&t.status!==s)logT(t,'Status: '+stLabel(t.status)+' → '+stLabel(s));t.status=s;t.concluidaEm=s==='concluido'?(t.concluidaEm||today()):undefined}
 function replanejar(lista){
   const items=lista.slice().sort((a,b)=>prioRank(a.prioridade)-prioRank(b.prioridade));
@@ -449,26 +470,27 @@ function replanejar(lista){
 function draw(){
   document.documentElement.dataset.theme=S.settings.theme||'dark';
   const ws=weekStart(UI.week);
-  ensureRoutines([0,1,2,3,4].map(i=>addD(ws,i)).concat(UI.tab!=='plan'?[nextWork(today())]:[]));
+  ensureRoutines([0,1,2,3,4,5,6].map(i=>addD(ws,i)).concat(UI.tab!=='plan'?[nextWork(today())]:[]));
   const board=document.querySelector('.board'),bl=board?board.scrollLeft:0,wl=document.querySelector('.weeks')?.scrollLeft,y=window.scrollY;
-  $('#app').innerHTML=header()+tabs()+'<main>'+({plan:vPlan,proj:vProj,rot:vRot,reu:vReu,pen:vPen,tem:vTempo,est:vStats,inb:vInbox,cfg:vCfg}[UI.tab]||vPlan)()+'</main>';
+  $('#app').innerHTML=header()+tabs()+'<main>'+({plan:vPlan,proj:vProj,rot:vRot,pen:vPen,est:vStats,cfg:vCfg}[UI.tab]||vPlan)()+'</main>';
   const nb=document.querySelector('.board');if(nb){const tc=nb.querySelector('.col.today');if((draw._first||draw._jump)&&tc)nb.scrollLeft=tc.offsetLeft-nb.offsetLeft-8;else nb.scrollLeft=bl}draw._first=false;
   const wk=document.querySelector('.weeks');if(wk){if(wl!=null&&!draw._jump)wk.scrollLeft=wl;else{const on=wk.querySelector('.wk.on');if(on)wk.scrollLeft=on.offsetLeft-wk.offsetLeft-40}draw._jump=false}
   window.scrollTo(0,y);
 }
 function header(){
   const s=S.settings,t=today(),pp=proximoPrazo();
-  const hj=S.tarefas.filter(x=>x.data===t),hjd=hj.filter(isDone).length,at=atrasadas().length,pc=pendCobrar().length;
+  const hj=S.tarefas.filter(x=>x.data===t&&inArea(x)),hjd=hj.filter(isDone).length,at=atrasadas().length,pc=pendCobrar().length;
   const carga=plannedMin(t),disp=isWork(t)?disponivel(t):0;
   const dias=pp?diffD(t,pp.data):null;
   return `<header class="top"><div>
     <h1 class="ttl">${h(s.titulo)}</h1>
     <div class="sub">${h(s.nome)} · ${h(s.cargo)} · ${h(s.empresa)}</div>
+    <div class="seg areaseg"><button class="${!UI.area?'on':''}" data-act="setArea" data-a="">Todos</button>${AREAS.map(a=>`<button class="${UI.area===a[0]?'on':''}" data-act="setArea" data-a="${a[0]}"><i style="background:${a[2]}"></i>${h(a[1])}</button>`).join('')}</div>
     ${pp?`<div class="count"><span class="n">${dias}</span><span class="l">${dias===0?'<b>é hoje</b>':(dias===1?'dia para':'dias para')} <b>${h(pp.titulo)}</b><br><span class="muted small">${DOWL[dow(pp.data)]}, ${brY(pp.data)}</span></span></div>`:''}
     <div class="chips">
       <span class="chip">${DOWL[dow(t)]}, ${brY(t)} · <b>${hoLabel[hoOf(t)]}</b></span>
       <span class="chip">Hoje: <b>${hj.length}</b> tarefas · <b>${hjd}</b> concluídas</span>
-      ${isWork(t)?`<span class="chip ${carga>disp?'bad':''}">Carga: <b>${fmtMin(carga)}</b> / ${fmtMin(disp)}</span>`:''}
+      ${isWork(t)&&(!UI.area||UI.area==='unimed')?`<span class="chip ${carga>disp?'bad':''}">Carga: <b>${fmtMin(carga)}</b> / ${fmtMin(disp)}</span>`:''}
       <span class="chip ${at?'bad':'ok'}">Atrasadas: <b>${at}</b></span>
       <span class="chip ${pc?'bad':''}" data-act="tab" data-tab="pen" style="cursor:pointer">Pendências para cobrar: <b>${pc}</b></span>
     </div>
@@ -484,32 +506,34 @@ function calendar(){
   const [y,m]=UI.cal.split('-').map(Number),first=new Date(y,m-1,1);
   let start=ds(first);start=monday(start);
   const marks={};S.marcos.forEach(x=>{(marks[x.data]=marks[x.data]||{}).m=1});
-  S.tarefas.forEach(x=>{if(x.prazo&&!isDone(x))(marks[x.prazo]=marks[x.prazo]||{}).p=1});
+  S.tarefas.forEach(x=>{if(x.prazo&&!isDone(x)&&inArea(x))(marks[x.prazo]=marks[x.prazo]||{}).p=1});
   let g='';['S','T','Q','Q','S','S','D'].forEach(d=>g+=`<div class="dn">${d}</div>`);
   for(let i=0;i<42;i++){const d=addD(start,i),mk=marks[d];if(i>=35&&pd(d).getMonth()!==m-1)break;
-    const tip=[...S.marcos.filter(x=>x.data===d).map(x=>x.titulo),...S.tarefas.filter(x=>x.prazo===d&&!isDone(x)).map(x=>'Prazo: '+x.titulo)].join('\n');
+    const tip=[...S.marcos.filter(x=>x.data===d).map(x=>x.titulo),...S.tarefas.filter(x=>x.prazo===d&&!isDone(x)&&inArea(x)).map(x=>'Prazo: '+x.titulo)].join('\n');
     g+=`<div class="cd ${pd(d).getMonth()!==m-1?'out':''} ${isWork(d)?'':'we'} ${d===today()?'today':''}" data-act="calDay" data-d="${d}" title="${h(tip)}">${+d.slice(8)}${mk?`<span class="dots">${mk.m?'<i class="m"></i>':''}${mk.p?'<i></i>':''}</span>`:''}</div>`}
   return `<div class="cal"><div class="calh"><button class="icon" data-act="calNav" data-n="-1">‹</button><b>${MES[m-1][0].toUpperCase()+MES[m-1].slice(1)} de ${y}</b><button class="icon" data-act="calNav" data-n="1">›</button></div>
     <div class="calg">${g}</div><div class="calleg"><span><i style="background:var(--accent)"></i>marco</span><span><i style="background:var(--yellow)"></i>prazo de tarefa</span><span>toque no dia para abrir a semana</span></div></div>`;
 }
 function tabs(){
-  const T=[['plan','Planejamento semanal'],['proj','Projetos'],['rot','Rotinas'],['reu','Reuniões'],['pen','Pendências / Follow-ups'],['tem','Tempo de trabalho'],['est','Estatísticas'],['inb','Caixa de entrada'],['cfg','Ajustes']];
-  return `<nav class="tabs">${T.map(([k,l])=>`<button class="tab ${UI.tab===k?'on':''}" data-act="tab" data-tab="${k}">${l}${k==='inb'&&S.inbox.length?`<span class="bdg">${S.inbox.length}</span>`:''}${k==='pen'&&pendCobrar().length?`<span class="bdg" style="background:var(--red);color:#fff">${pendCobrar().length}</span>`:''}</button>`).join('')}</nav>`;
+  const T=[['plan','Planejamento semanal'],['proj','Projetos'],['rot','Rotinas'],['pen','Pendências / Follow-ups'],['est','Estatísticas'],['cfg','Ajustes']];
+  return `<nav class="tabs">${T.map(([k,l])=>`<button class="tab ${UI.tab===k?'on':''}" data-act="tab" data-tab="${k}">${l}${k==='pen'&&pendCobrar().length?`<span class="bdg" style="background:var(--red);color:#fff">${pendCobrar().length}</span>`:''}</button>`).join('')}</nav>`;
 }
 function weekStrip(){
   const cur=weekIdx(today());let s='';
   for(let i=0;i<NWEEKS;i++){const a=weekStart(i);s+=`<div class="wk ${i===UI.week?'on':''} ${i===cur?'cur':''}" data-act="week" data-i="${i}">S${i+1}<small>${br(a)}</small></div>`}
   return `<div class="weeks">${s}</div>`;
 }
-function projOptions(sel,all,onlyTops,exclude){const o=p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${p.parentId?' › ':''}${h(p.nome)}</option>`;
-  return (all?`<option value="">${all===true?'Todas as áreas':h(all)}</option>`:'')+tops().filter(p=>p.id!==exclude).map(p=>o(p)+(onlyTops?'':kids(p.id).map(o).join(''))).join('')}
+function projOptions(sel,all,onlyTops,exclude,area){const o=p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${p.parentId?' › ':''}${h(p.nome)}</option>`;
+  const grp=a=>tops().filter(p=>p.id!==exclude&&areaOfProj(p.id)===a).map(p=>o(p)+(onlyTops?'':kids(p.id).map(o).join(''))).join('');
+  const list=area?grp(area):AREAS.map(a=>{const g=grp(a[0]);return g?`<optgroup label="${h(a[1])}">${g}</optgroup>`:''}).join('');
+  return (all?`<option value="">${h(all)}</option>`:'')+list}
 function card(t){
-  const cor=projColor(t.projetoId),pr=prio(t.prioridade),late=isLate(t),pv=prazoVencido(t),open=UI.open[t.id];
+  const cor=cardColor(t),pr=prio(t.prioridade),late=isLate(t),pv=prazoVencido(t),open=UI.open[t.id];
   const ck=t.checklist||[],cd=ck.filter(c=>c.ok).length;
   const hr=t.hora?`<span>🕘 ${h(t.hora)}–${hhmm(parseHM(t.hora)+(+t.estimativa||0))}</span>`:'';
   return `<div class="card ${isDone(t)?'done':''} ${late?'late':''} ${isMissed(t)?'missed':''}" data-id="${t.id}" style="--c:${cor}">
     <span class="grip" data-grip title="Arrastar">⠿</span>
-    <div class="ctop"><span class="tag" style="background:${cor}">${h(projLabel(t.projetoId))}</span><span class="ptag ${t.prioridade}"><i style="background:${pr[2]}"></i>${pr[1]}</span>${t.rotinaId?'<span class="mini" title="Gerada por uma rotina">↻ rotina</span>':''}</div>
+    <div class="ctop">${hasProj(t.projetoId)?`<span class="tag" style="background:${cor}">${h(projLabel(t.projetoId))}</span>`:''}${!UI.area?areaChip(t):''}<span class="ptag ${t.prioridade}"><i style="background:${pr[2]}"></i>${pr[1]}</span>${t.rotinaId?'<span class="mini" title="Gerada por uma rotina">↻ rotina</span>':''}</div>
     <div class="ctitle" data-act="toggleCard" data-id="${t.id}">${h(t.titulo)}</div>
     <div class="cmeta">${hr}${t.os?`<span>OS ${h(t.os)}</span>`:''}${t.estimativa?`<span>⏱ ${fmtMin(t.estimativa)}</span>`:''}${t.prazo?`<span class="${pv?'red':''}">⚑ prazo ${br(t.prazo)}</span>`:''}${t.solicitante?`<span>👤 ${h(t.solicitante)}</span>`:''}${!t.data?'<span>sem dia</span>':(UI.view==='kanban'?`<span>📅 ${DOW[dow(t.data)]} ${br(t.data)}</span>`:'')}${ck.length?`<span>☑ ${cd}/${ck.length}</span>`:''}</div>
     ${ck.length?`<div class="ckbar" data-act="toggleCard" data-id="${t.id}"><div style="width:${cd/ck.length*100}%"></div></div>`:''}
@@ -529,15 +553,15 @@ function vPlan(){
   if(UI.view==='dia'){body=vDay(ws)}
   else if(UI.view==='dias'){
     const days=[0,1,2,3,4].map(i=>addD(ws,i));
-    [5,6].forEach(i=>{const d=addD(ws,i);if(S.tarefas.some(t=>t.data===d))days.push(d)});
+    const fds=UI.area&&UI.area!=='unimed';[5,6].forEach(i=>{const d=addD(ws,i);if(fds||S.tarefas.some(t=>t.data===d&&visible(t)))days.push(d)});
     body=days.map(d=>{
       const ts=S.tarefas.filter(t=>t.data===d&&visible(t)).sort(sortTasks);
-      const pl=plannedMin(d),disp=isWork(d)?disponivel(d):0,g=grandes(d),ho=hoOf(d);
+      const pl=plannedMin(d),disp=isWork(d)?disponivel(d):0,g=grandes(d),ho=hoOf(d),trab=!UI.area||UI.area==='unimed',vm=ts.reduce((a,t)=>a+(+t.estimativa||0),0);
       return `<section class="col ${d===today()?'today':''}" data-drop-date="${d}">
         <div class="dh"><span>${DOWL[dow(d)]}</span><span class="dt">${br(d)}</span></div>
         <div class="dmeta">${isWork(d)?`<span class="ho ${ho!=='none'?'on':''}" data-act="ho" data-d="${d}" title="Toque para alternar">${hoLabel[ho]}</span>`:''}
-          <span>${fmtMin(pl)} / ${fmtMin(disp)}</span>${g>(+S.settings.maxGrandes||3)?`<span class="warn" title="Regra: no máximo ${S.settings.maxGrandes} tarefas grandes (≥1h) por dia">⚠ ${g} grandes</span>`:''}</div>
-        <div class="load ${pl>disp?'over':''}"><div style="width:${disp?Math.min(100,pl/disp*100):0}%"></div></div>
+          <span>${trab?fmtMin(pl)+' / '+fmtMin(disp):fmtMin(vm)+' planejadas'}</span>${trab&&g>(+S.settings.maxGrandes||3)?`<span class="warn" title="Regra: no máximo ${S.settings.maxGrandes} tarefas grandes (≥1h) por dia">⚠ ${g} grandes</span>`:''}</div>
+        ${trab?`<div class="load ${pl>disp?'over':''}"><div style="width:${disp?Math.min(100,pl/disp*100):0}%"></div></div>`:''}
         <div style="height:6px"></div>
         ${ts.map(card).join('')||'<div class="empty">Solte tarefas aqui</div>'}
         <button class="sm" style="width:100%;margin-top:2px" data-act="newTask" data-d="${d}">+ Tarefa</button>
@@ -550,9 +574,9 @@ function vPlan(){
       return `<section class="col" data-drop-status="${k}"><div class="kh"><i style="background:${c}"></i>${l}<span>${ts.length}</span></div>${ts.map(card).join('')||'<div class="empty">Solte tarefas aqui</div>'}</section>`}).join('');
   }
   return `${weekStrip()}
-    <div class="toolbar"><b class="disp">Semana ${UI.week+1} · ${br(ws)} a ${br(addD(ws,4))}</b>
+    <div class="toolbar"><b class="disp">Semana ${UI.week+1} · ${br(ws)} a ${br(addD(ws,6))}</b>
       <div class="seg"><button class="${UI.view==='dia'?'on':''}" data-act="view" data-v="dia">Dia</button><button class="${UI.view==='dias'?'on':''}" data-act="view" data-v="dias">Dias da semana</button><button class="${UI.view==='kanban'?'on':''}" data-act="view" data-v="kanban">Kanban</button></div>
-      <select data-change="filtro">${projOptions(UI.filtro,true)}</select>
+      <select data-change="filtro">${projOptions(UI.filtro,'Todos os projetos',false,null,UI.area)}</select>
       <label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--text)"><input type="checkbox" data-change="rot" ${UI.rot?'checked':''}> Mostrar rotinas</label>
       <button class="sm" data-act="goToday">Hoje</button>
       <span class="grow"></span>
@@ -560,12 +584,14 @@ function vPlan(){
     ${UI.view==='dia'?body:`<div class="board">${body}</div>`}`;
 }
 function vDay(ws){
-  const days=[0,1,2,3,4].map(i=>addD(ws,i));
+  const days=[0,1,2,3,4,5,6].map(i=>addD(ws,i));
   if(!days.includes(UI.dayD))UI.dayD=days.includes(today())?today():days[0];
-  const d=UI.dayD,s=S.settings,PX=1.25;
-  const ini=parseHM(s.inicio||'08:00'),aI=parseHM(s.almocoIni),aF=parseHM(s.almocoFim),fim=ini+jornada(d)+Math.max(0,aF-aI);
+  const d=UI.dayD,s=S.settings,PX=1.25,trab=!UI.area||UI.area==='unimed';
+  const eI=parseHM(s.inicio||'08:00'),aI=trab&&isWork(d)?parseHM(s.almocoIni):0,aF=trab&&isWork(d)?parseHM(s.almocoFim):0,eF=eI+jornada(d)+Math.max(0,parseHM(s.almocoFim)-parseHM(s.almocoIni));
   const ts=S.tarefas.filter(t=>t.data===d&&visible(t));
   const timed=ts.filter(t=>t.hora).map(t=>{const st=parseHM(t.hora);return {t,s:st,e:st+Math.max(15,+t.estimativa||15)}}).sort((a,b)=>a.s-b.s);
+  let ini=trab&&isWork(d)?eI:7*60,fim=trab&&isWork(d)?eF:22*60;
+  timed.forEach(it=>{ini=Math.min(ini,Math.floor(it.s/60)*60);fim=Math.max(fim,Math.min(24*60,Math.ceil(it.e/60)*60))});
   let ends=[],cl=[],cEnd=-1;const flush=()=>{cl.forEach(x=>x.n=ends.length)};
   timed.forEach(it=>{if(it.s>=cEnd){flush();ends=[];cl=[]}let l=ends.findIndex(e=>e<=it.s);if(l<0){l=ends.length;ends.push(0)}ends[l]=it.e;it.l=l;cl.push(it);cEnd=Math.max(cEnd,it.e)});flush();
   const y=m=>Math.round((m-ini)*PX);
@@ -574,39 +600,40 @@ function vDay(ws){
   g+=`<div class="hl end" style="top:${y(fim)}px"><span>${hhmm(fim)}</span></div>`;
   if(aF>aI)g+=`<div class="lunch" style="top:${y(aI)}px;height:${(aF-aI)*PX}px">Almoço ${h(s.almocoIni)}–${h(s.almocoFim)}</div>`;
   if(d===today()){const nw=new Date(),nm=nw.getHours()*60+nw.getMinutes();if(nm>=ini&&nm<=fim)g+=`<div class="nowl" style="top:${y(nm)}px"></div>`}
-  const blocks=timed.map(it=>{const t=it.t,c=projColor(t.projetoId),hg=Math.max(24,(it.e-it.s)*PX-2),lunch=aF>aI&&it.s<aF&&it.e>aI,out=it.s<ini||it.e>fim;
+  const blocks=timed.map(it=>{const t=it.t,c=cardColor(t),hg=Math.max(24,(it.e-it.s)*PX-2),lunch=isTrab(t)&&aF>aI&&it.s<aF&&it.e>aI,out=isTrab(t)&&isWork(d)&&(it.s<eI||it.e>eF);
     return `<div class="card blk ${isDone(t)?'done':''} ${isLate(t)?'late':''}" data-id="${t.id}" style="--c:${c};top:${y(it.s)}px;height:${hg}px;left:calc(${it.l*100/it.n}% + 2px);width:calc(${100/it.n}% - 4px)" title="${h(t.titulo)}">
       <span class="grip" data-grip title="Arrastar">⠿</span><div class="bt" data-act="editTask" data-id="${t.id}"><b>${hhmm(it.s)}–${hhmm(it.e)}</b> ${h(t.titulo)}</div>
-      <div class="bm">${h(projLabel(t.projetoId))} · ${stLabel(t.status)}${lunch?' · <span class="warn">⚠ almoço</span>':''}${out?' · <span class="red">⚠ fora do expediente</span>':''}</div></div>`}).join('');
+      <div class="bm">${hasProj(t.projetoId)?h(projLabel(t.projetoId)):h(areaInfo(areaOf(t))[1])} · ${stLabel(t.status)}${lunch?' · <span class="warn">⚠ almoço</span>':''}${out?' · <span class="red">⚠ fora do expediente</span>':''}</div></div>`}).join('');
   const side=ts.filter(t=>!t.hora).sort(sortTasks);
   return `<div class="toolbar"><div class="seg">${days.map(x=>`<button class="${x===d?'on':''}" data-act="dayD" data-d="${x}">${DOW[dow(x)]} ${br(x)}</button>`).join('')}</div>
-    <span class="ho ${hoOf(d)!=='none'?'on':''}" data-act="ho" data-d="${d}">${hoLabel[hoOf(d)]}</span>
-    <span class="muted small">${fmtMin(plannedMin(d))} planejadas / ${fmtMin(disponivel(d))} disponíveis · arraste um cartão para a linha do tempo para dar horário</span></div>
+    ${isWork(d)&&trab?`<span class="ho ${hoOf(d)!=='none'?'on':''}" data-act="ho" data-d="${d}">${hoLabel[hoOf(d)]}</span>`:''}
+    <span class="muted small">${trab&&isWork(d)?`${fmtMin(plannedMin(d))} planejadas / ${fmtMin(disponivel(d))} disponíveis · `:''}arraste um cartão para a linha do tempo para dar horário</span></div>
   <div class="dayview"><section class="tl-wrap"><div class="tl" data-drop-time="${d}" data-ini="${ini}" data-fim="${fim}" data-px="${PX}" style="height:${y(fim)+4}px">${g}<div class="lanes">${blocks}</div></div></section>
     <section class="col" data-drop-date="${d}" data-nohora="1" style="max-width:none"><div class="dh"><span>Sem horário</span><span class="dt">${side.length}</span></div><div class="dmeta">Arraste para a linha do tempo</div>
       ${side.map(card).join('')||'<div class="empty">Tudo com horário 👍</div>'}<button class="sm" style="width:100%;margin-top:2px" data-act="newTask" data-d="${d}">+ Tarefa</button></section></div>`;
 }
 function vProj(){
   const t=today();
-  return `<div class="sect"><h2>Projetos e áreas</h2><span class="grow" style="flex:1"></span><button class="pri sm" data-act="newProj">+ Projeto</button></div>
-  <div class="grid">${tops().map(p=>{
+  const P=tops().filter(p=>!UI.area||areaOfProj(p.id)===UI.area);
+  return `<div class="sect"><h2>Projetos</h2><span class="grow" style="flex:1"></span><button class="pri sm" data-act="newProj">+ Projeto</button></div>
+  ${P.length?'':`<div class="empty">Nenhum projeto ${UI.area?'em '+h(areaInfo(UI.area)[1]):'ainda'}. Toque em “+ Projeto” para criar o primeiro — cada projeto pertence a uma área (Unimed São Carlos, Vida pessoal, Área de Lazer ou Igreja) e pode ter subprojetos.</div>`}
+  <div class="grid">${P.map(p=>{
     const fam=[p.id,...kids(p.id).map(k=>k.id)];
     const ts=S.tarefas.filter(x=>fam.includes(x.projetoId)&&!x.rotinaId),dn=ts.filter(isDone).length,pc=ts.length?Math.round(dn/ts.length*100):0;
     const abertas=ts.filter(x=>!isDone(x)).sort((a,b)=>((a.prazo||a.data||'9')<(b.prazo||b.data||'9')?-1:1));
     const prox=abertas.map(x=>x.prazo||x.data).filter(Boolean).sort()[0];
-    const hrs=Object.values(S.tempo).reduce((a,d)=>a+parseHM(d[p.id]?.h),0);
     const rots=S.rotinas.filter(r=>fam.includes(r.projetoId)&&r.ativo).length;
     const subs=kids(p.id).map(k=>{const n=S.tarefas.filter(x=>x.projetoId===k.id&&!x.rotinaId&&!isDone(x)).length;return `<span class="subchip">${h(k.nome)} <i>${n}</i><button class="icon" data-act="editProj" data-id="${k.id}" title="Editar subprojeto">✎</button></span>`}).join('');
-    return `<div class="panel"><h3><span class="tag" style="background:${p.cor}">${h(p.nome)}</span><span class="grow" style="flex:1"></span><button class="icon" data-act="editProj" data-id="${p.id}" title="Editar">✎</button></h3>
+    return `<div class="panel"><h3><span class="tag" style="background:${p.cor}">${h(p.nome)}</span>${!UI.area?areaChip({projetoId:p.id}):''}<span class="grow" style="flex:1"></span><button class="icon" data-act="editProj" data-id="${p.id}" title="Editar">✎</button></h3>
       <div class="pbar"><div style="width:${pc}%"></div></div>
       <div class="row small muted"><span>${pc}% · ${dn}/${ts.length} tarefas</span><span class="grow"></span><span class="${prox&&prox<t?'red':''}">${prox?'Próximo prazo: '+brY(prox):'Sem prazo aberto'}</span></div>
-      <div class="small muted" style="margin-top:2px">${hrs?fmtMin(hrs)+' lançadas':'0h lançadas'}${rots?` · ${rots} rotina(s)`:''}</div>
+      ${rots?`<div class="small muted" style="margin-top:2px">${rots} rotina(s)</div>`:''}
       <div class="sublist">${subs}<button class="sm" data-act="newProj" data-parent="${p.id}">+ Subprojeto</button></div>
       <ul class="ul">${abertas.slice(0,6).map(x=>`<li><span class="dot" style="background:${prio(x.prioridade)[2]}" title="${prio(x.prioridade)[1]}"></span><span class="grow" title="${h(x.titulo)}">${proj(x.projetoId).parentId?`<span class="muted">${h(proj(x.projetoId).nome)} · </span>`:''}${h(x.titulo)}</span><span class="muted ${isLate(x)?'red':''}">${x.data?br(x.data):'—'}</span><button class="icon" data-act="editTask" data-id="${x.id}">✎</button></li>`).join('')||'<li class="muted">Nenhuma tarefa aberta</li>'}${abertas.length>6?`<li class="muted">+${abertas.length-6} outras</li>`:''}</ul>
       <button class="sm" style="margin-top:8px" data-act="newTask" data-p="${p.id}">+ Tarefa neste projeto</button></div>`}).join('')}</div>`;
 }
 function freqText(r){
-  if(r.freq==='diaria')return 'Todo dia útil';
+  if(r.freq==='diaria')return 'Todo dia útil (seg a sex)';
   if(r.freq==='semanal')return 'Toda semana: '+(r.dias||[]).map(d=>DOW[d]).join(', ');
   if(r.freq==='mensal')return `Todo mês, dia ${r.diaMes} (ou o próximo dia útil)`;
   if(r.freq==='data')return 'Uma vez: '+brY(r.dataFixa);
@@ -615,78 +642,41 @@ function freqText(r){
 function vRot(){
   return `<div class="sect"><h2>Rotinas</h2><span class="grow" style="flex:1"></span><button class="pri sm" data-act="newRot">+ Rotina</button></div>
   <p class="muted small" style="margin-top:0">As rotinas geram cartões automaticamente no planejamento, nos dias certos. Pausar uma rotina para de gerar novos cartões.</p>
-  <div class="list">${S.rotinas.map(r=>{return `<div class="item ${r.ativo?'':'res'}"><div class="row"><span class="tag" style="background:${projColor(r.projetoId)}">${h(projLabel(r.projetoId))}</span><span class="ptag ${r.prioridade}"><i style="background:${prio(r.prioridade)[2]}"></i>${prio(r.prioridade)[1]}</span><b class="grow" style="flex:1;min-width:200px">${h(r.titulo)}</b>
+  <div class="list">${S.rotinas.filter(inArea).map(r=>{return `<div class="item ${r.ativo?'':'res'}"><div class="row">${hasProj(r.projetoId)?`<span class="tag" style="background:${projColor(r.projetoId)}">${h(projLabel(r.projetoId))}</span>`:''}${!UI.area?areaChip(r):''}<span class="ptag ${r.prioridade}"><i style="background:${prio(r.prioridade)[2]}"></i>${prio(r.prioridade)[1]}</span><b class="grow" style="flex:1;min-width:200px">${h(r.titulo)}</b>
     <span class="muted small">${freqText(r)}${r.hora?' · '+h(r.hora):''} · ${fmtMin(r.estimativa)}</span>
     <label style="display:flex;gap:5px;align-items:center;margin:0;color:var(--text)"><input type="checkbox" data-change="rotAtivo" data-id="${r.id}" ${r.ativo?'checked':''}> ativa</label>
     <button class="icon" data-act="editRot" data-id="${r.id}">✎</button><button class="icon danger" data-act="delRot" data-id="${r.id}">✕</button></div>
-    ${r.nota?`<div class="small warn" style="margin-top:6px">⚠ ${h(r.nota)}</div>`:''}${(r.checklist||[]).length?`<div class="small muted" style="margin-top:6px">Checklist: ${r.checklist.map(h).join(' · ')}</div>`:''}</div>`}).join('')}</div>`;
-}
-function vReu(){
-  const t=today(),L=S.reunioes.slice().sort((a,b)=>(a.data+a.hora)<(b.data+b.hora)?-1:1);
-  const fut=L.filter(r=>r.data>=t),pas=L.filter(r=>r.data<t).reverse();
-  const it=r=>{return `<div class="item"><div class="row"><b class="disp" style="font-size:15px">${h(r.titulo)}</b><span class="tag" style="background:${projColor(r.projetoId)}">${h(projLabel(r.projetoId))}</span><span class="grow" style="flex:1"></span><span class="muted small">${DOW[dow(r.data)]} ${brY(r.data)}${r.hora?' · '+h(r.hora):''}</span><button class="icon" data-act="editReu" data-id="${r.id}">✎</button><button class="icon danger" data-act="delReu" data-id="${r.id}">✕</button></div>
-    ${r.participantes?`<div class="small muted" style="margin-top:4px">👥 ${h(r.participantes)}</div>`:''}
-    ${r.pauta?`<div class="obs" style="color:var(--text)"><b>Pauta</b>\n${h(r.pauta)}</div>`:''}${r.notas?`<div class="obs" style="color:var(--text)"><b>Anotações</b>\n${h(r.notas)}</div>`:''}
-    ${(r.passos||[]).length?`<ul class="ul">${r.passos.map((ps,i)=>`<li><span class="grow">→ ${h(ps.t)}</span>${ps.tarefaId?'<span class="small" style="color:var(--green)">✓ virou tarefa</span>':`<button class="sm" data-act="passoTarefa" data-id="${r.id}" data-i="${i}">Virar tarefa</button>`}</li>`).join('')}</ul>`:''}</div>`};
-  return `<div class="sect"><h2>Reuniões</h2><span class="grow" style="flex:1"></span><button class="pri sm" data-act="newReu">+ Reunião</button></div>
-    <div class="list">${fut.map(it).join('')||'<div class="empty">Nenhuma reunião agendada. Registre pauta, participantes e próximos passos — cada passo vira tarefa com um clique.</div>'}</div>
-    ${pas.length?`<div class="sect"><h2 style="font-size:15px">Anteriores</h2></div><div class="list">${pas.map(it).join('')}</div>`:''}`;
+    ${r.nota?`<div class="small warn" style="margin-top:6px">⚠ ${h(r.nota)}</div>`:''}${(r.checklist||[]).length?`<div class="small muted" style="margin-top:6px">Checklist: ${r.checklist.map(h).join(' · ')}</div>`:''}</div>`}).join('')||'<div class="empty">Nenhuma rotina nesta área.</div>'}</div>`;
 }
 function vPen(){
-  const t=today(),L=S.pendencias.slice().sort((a,b)=>(a.resolvida-b.resolvida)||((a.cobrar||'9')<(b.cobrar||'9')?-1:1));
+  const t=today(),L=S.pendencias.filter(inArea).sort((a,b)=>(a.resolvida-b.resolvida)||((a.cobrar||'9')<(b.cobrar||'9')?-1:1));
   return `<div class="sect"><h2>Pendências / Follow-ups</h2><span class="grow" style="flex:1"></span><button class="pri sm" data-act="newPen">+ Pendência</button></div>
   <p class="muted small" style="margin-top:0">O que você está esperando de outras pessoas. Fica <span class="red">vermelho</span> quando passa da data de cobrança.</p>
   <div class="list">${L.map(p=>{const venc=!p.resolvida&&p.cobrar&&p.cobrar<t,hoje=!p.resolvida&&p.cobrar===t;
     return `<div class="item ${venc?'bad':''} ${p.resolvida?'res':''}"><div class="row">${p.os?`<b class="disp">OS ${h(p.os)}</b>`:''}<b class="grow" style="flex:1;min-width:180px">${h(p.oque)}</b>
-      <span class="small">👤 ${h(p.quem)}</span></div>
+      ${!UI.area?areaChip(p):''}<span class="small">👤 ${h(p.quem)}</span></div>
       <div class="row small muted" style="margin-top:4px"><span>Desde ${brY(p.desde)} (${Math.max(0,diffD(p.desde,t))} dias)</span><span class="${venc||hoje?'red':''}">${p.resolvida?'Resolvida em '+brY(p.resolvidaEm):('Cobrar em '+brY(p.cobrar)+(venc?' · vencida':hoje?' · hoje':''))}</span>${(p.cobrancas||[]).length?`<span>${p.cobrancas.length} cobrança(s), última ${br(p.cobrancas[p.cobrancas.length-1])}</span>`:''}</div>
       ${p.obs?`<div class="obs">${h(p.obs)}</div>`:''}
       <div class="row" style="margin-top:8px">${p.resolvida?`<button class="sm" data-act="penReabrir" data-id="${p.id}">Reabrir</button>`:`<button class="sm" data-act="penCobrei" data-id="${p.id}">✓ Cobrei hoje</button><button class="sm" data-act="penResolver" data-id="${p.id}">Resolvida</button><button class="sm" data-act="penCopiar" data-id="${p.id}">⧉ Copiar mensagem de encerramento</button>`}
       <span class="grow" style="flex:1"></span><button class="sm" data-act="toggleCard" data-id="${p.id}">Histórico (${(p.log||[]).length})</button><button class="icon" data-act="editPen" data-id="${p.id}">✎</button><button class="icon danger" data-act="delPen" data-id="${p.id}">✕</button></div>${UI.open[p.id]?histHtml(p):''}</div>`}).join('')||'<div class="empty">Nenhuma pendência.</div>'}</div>`;
 }
-function tempoDay(d){return S.tempo[d]||(S.tempo[d]={})}
-function rowPct(r){const pl=+r?.pl||0,co=+r?.co||0;return pl?Math.round(co/pl*100):null}
-function pctHtml(p){return p===null?'<span class="muted">—</span>':`<span class="pct ${pctClass(p)}">${p}%</span>`}
-function vTempo(){
-  const ws=weekStart(UI.week),days=[0,1,2,3,4].map(i=>addD(ws,i));
-  if(!days.includes(UI.tempoDay))UI.tempoDay=days.includes(today())?today():days[0];
-  const d=UI.tempoDay,T=S.tempo[d]||{};
-  const rows=tops().map(p=>{const r=T[p.id]||{};const pc=rowPct(r);
-    return `<tr><td><span class="dot" style="background:${p.cor}"></span> ${h(p.nome)}</td>
-    <td><input inputmode="numeric" placeholder="00:00" value="${h(r.h||'')}" data-input="tempo" data-k="h" data-p="${p.id}"></td>
-    <td><input type="number" min="0" inputmode="numeric" placeholder="0" value="${r.pl??''}" data-input="tempo" data-k="pl" data-p="${p.id}"></td>
-    <td><input type="number" min="0" inputmode="numeric" placeholder="0" value="${r.co??''}" data-input="tempo" data-k="co" data-p="${p.id}"></td>
-    <td id="pc-${p.id}">${pctHtml(pc)}</td></tr>`}).join('');
-  const sem=days.map(x=>{const tt=S.tempo[x]||{};let m=0,pl=0,co=0;Object.values(tt).forEach(r=>{m+=parseHM(r.h);pl+=+r.pl||0;co+=+r.co||0});return {x,m,pl,co,p:pl?Math.round(co/pl*100):null}});
-  return `${weekStrip()}
-  <div class="toolbar"><b class="disp">Tempo de trabalho · semana ${UI.week+1}</b><div class="seg">${days.map(x=>`<button class="${x===d?'on':''}" data-act="tempoDay" data-d="${x}">${DOW[dow(x)]} ${br(x)}</button>`).join('')}</div></div>
-  <div class="legend"><span>Horas no formato <b>00:00h</b> (ex.: digite 130 → 01:30)</span><span><span class="pct r">&lt;70%</span> vermelho</span><span><span class="pct y">70–80%</span> amarelo</span><span><span class="pct g">81–100%</span> verde</span></div>
-  <div class="tblwrap"><table class="tbl"><thead><tr><th>Projeto / área</th><th>Horas<br><small>HH:MM</small></th><th>Tarefas<br><small>planejadas</small></th><th>Tarefas<br><small>concluídas</small></th><th>% cumprimento</th></tr></thead>
-  <tbody>${rows}</tbody><tfoot id="tfoot">${tempoFoot(d)}</tfoot></table></div>
-  <div class="row" style="margin:10px 0 0"><button class="sm" data-act="tempoFill">Preencher planejadas/concluídas pelo quadro de ${DOW[dow(d)]} ${br(d)}</button><span class="muted small">As horas você lança manualmente.</span></div>
-  <div class="sect"><h2 style="font-size:15px">Resumo da semana</h2></div>
-  <div class="tblwrap"><table class="tbl"><thead><tr><th>Dia</th><th>Horas lançadas</th><th>Jornada</th><th>Planejadas</th><th>Concluídas</th><th>% cumprimento</th></tr></thead><tbody>
-  ${sem.map(s=>`<tr><td>${DOW[dow(s.x)]} ${br(s.x)}</td><td>${s.m?hhmm(s.m)+'h':'—'}</td><td class="muted">${hhmm(jornada(s.x))}h</td><td>${s.pl||'—'}</td><td>${s.co||'—'}</td><td>${pctHtml(s.p)}</td></tr>`).join('')}
-  </tbody></table></div>`;
-}
-function tempoFoot(d){const T=S.tempo[d]||{};let m=0,pl=0,co=0;Object.values(T).forEach(r=>{m+=parseHM(r.h);pl+=+r.pl||0;co+=+r.co||0});
-  return `<tr><td><b>Total do dia</b></td><td><b>${hhmm(m)}h</b> <span class="muted small">/ ${hhmm(jornada(d))}h</span></td><td><b>${pl}</b></td><td><b>${co}</b></td><td>${pctHtml(pl?Math.round(co/pl*100):null)}</td></tr>`}
 function hbars(items,fmt){const max=Math.max(1,...items.map(i=>i.v));
   return `<div class="hbars">${items.map(i=>`<div class="hb" title="${h(i.l)}: ${fmt(i.v)}"><span class="lb">${i.c?`<span class="dot" style="background:${i.c}"></span>`:''}${h(i.l)}</span><span class="tr"><div style="width:${i.v/max*100}%"></div></span><span class="vv">${fmt(i.v)}</span></div>`).join('')||'<div class="muted small">Sem dados ainda.</div>'}</div>`}
 function vStats(){
   const t=today(),cw=weekIdx(t),ws=weekStart(cw),we=addD(ws,6),mo=t.slice(0,7);
-  const wk=S.tarefas.filter(x=>x.data>=ws&&x.data<=we),wd=wk.filter(isDone).length;
-  const mt=S.tarefas.filter(x=>x.data&&x.data.slice(0,7)===mo),md=mt.filter(isDone).length;
+  const TS=S.tarefas.filter(inArea);
+  const wk=TS.filter(x=>x.data>=ws&&x.data<=we),wd=wk.filter(isDone).length;
+  const mt=TS.filter(x=>x.data&&x.data.slice(0,7)===mo),md=mt.filter(isDone).length;
   const pc=(a,b)=>b?Math.round(a/b*100):0;
-  const done=S.tarefas.filter(isDone);
+  const done=TS.filter(isDone);
   let noPrazo=0,fora=0;done.forEach(x=>{const ref=x.prazo||x.data;if(!ref||!x.concluidaEm)return;x.concluidaEm<=ref?noPrazo++:fora++});
   const atr=atrasadas().length;
-  const porProj=tops().map(p=>{const ts=S.tarefas.filter(x=>topId(x.projetoId)===p.id&&!x.rotinaId);return {l:p.nome,c:p.cor,v:pc(ts.filter(isDone).length,ts.length),n:ts.length}}).filter(x=>x.n);
-  const horas=tops().map(p=>({l:p.nome,c:p.cor,v:Object.values(S.tempo).reduce((a,d)=>a+parseHM(d[p.id]?.h),0)})).filter(x=>x.v).sort((a,b)=>b.v-a.v);
+  const porProj=tops().map(p=>{const ts=TS.filter(x=>topId(x.projetoId)===p.id&&!x.rotinaId);return {l:p.nome,c:p.cor,v:pc(ts.filter(isDone).length,ts.length),n:ts.length}}).filter(x=>x.n);
+  const porArea=AREAS.map(a=>{const ts=S.tarefas.filter(x=>areaOf(x)===a[0]&&!x.rotinaId);return {l:a[1],c:a[2],v:pc(ts.filter(isDone).length,ts.length),n:ts.length}}).filter(x=>x.n);
   const tipos=TIPOS.map(k=>({l:k,v:done.filter(x=>x.tipo===k).reduce((a,x)=>a+(+x.estimativa||0),0)})).filter(x=>x.v).sort((a,b)=>b.v-a.v);
-  const last=[];for(let i=Math.max(0,cw-7);i<=cw;i++){const a=weekStart(i),b=addD(a,6),ts=S.tarefas.filter(x=>x.data>=a&&x.data<=b);last.push({i,p:pc(ts.filter(isDone).length,ts.length),n:ts.length})}
+  const last=[];for(let i=Math.max(0,cw-7);i<=cw;i++){const a=weekStart(i),b=addD(a,6),ts=TS.filter(x=>x.data>=a&&x.data<=b);last.push({i,p:pc(ts.filter(isDone).length,ts.length),n:ts.length})}
   const tot=noPrazo+fora;
-  return `<div class="sect"><h2>Estatísticas</h2><span class="muted small">Atualizam sempre que um cartão vai para Concluído.</span></div>
+  return `<div class="sect"><h2>Estatísticas${UI.area?' · '+h(areaInfo(UI.area)[1]):''}</h2><span class="muted small">Atualizam sempre que um cartão vai para Concluído. Use o filtro de área no topo.</span></div>
   <div class="kpis">
     <div class="kpi"><div class="k">Semana atual (S${cw+1})</div><div class="v">${pc(wd,wk.length)}%</div><div class="k">${wd} de ${wk.length} tarefas</div></div>
     <div class="kpi"><div class="k">Mês de ${MES[+mo.slice(5)-1]}</div><div class="v">${pc(md,mt.length)}%</div><div class="k">${md} de ${mt.length} tarefas</div></div>
@@ -697,15 +687,10 @@ function vStats(){
     <div class="panel"><h3>Progresso semanal (% concluído)</h3><div class="cols">${last.map(x=>`<div class="c ${x.i===cw?'cur':''}" title="S${x.i+1}: ${x.p}% de ${x.n} tarefas"><small>${x.n?x.p+'%':''}</small><div class="b" style="height:${x.p}%"></div></div>`).join('')}</div><div class="colsx">${last.map(x=>`<span>S${x.i+1}</span>`).join('')}</div></div>
     <div class="panel"><h3>No prazo × fora do prazo</h3>${tot?`<div class="split"><div style="width:${noPrazo/tot*100}%;background:var(--green)" title="No prazo: ${noPrazo}"></div><div style="width:${fora/tot*100}%;background:var(--red)" title="Fora do prazo: ${fora}"></div></div>
       <div class="legend"><span>✓ No prazo: <b>${noPrazo}</b></span><span>✕ Fora do prazo: <b>${fora}</b></span></div>`:'<p class="muted small">Conclua tarefas para ver este indicador.</p>'}</div>
+    ${!UI.area?`<div class="panel"><h3>Progresso por área <span class="muted small">(sem rotinas)</span></h3>${hbars(porArea,v=>v+'%')}</div>`:''}
     <div class="panel"><h3>Progresso por projeto <span class="muted small">(sem rotinas)</span></h3>${hbars(porProj,v=>v+'%')}</div>
-    <div class="panel"><h3>Horas lançadas por projeto</h3>${hbars(horas,v=>fmtMin(v))}</div>
     <div class="panel"><h3>O que mais toma seu tempo <span class="muted small">(tempo estimado das concluídas, por tipo)</span></h3>${hbars(tipos,v=>fmtMin(v))}</div>
   </div>`;
-}
-function vInbox(){
-  return `<div class="sect"><h2>Caixa de entrada</h2><span class="grow" style="flex:1"></span><button class="pri sm" data-act="quickNote">+ Anotar</button></div>
-  <p class="muted small" style="margin-top:0">Tudo o que você anotou rápido pelo botão “+ Anotar”. Organize quando tiver um tempo: vire tarefa, pendência ou apague.</p>
-  <div class="list">${S.inbox.map(n=>`<div class="item"><div style="white-space:pre-wrap">${h(n.texto)}</div><div class="row" style="margin-top:8px"><span class="muted small">${brY(n.criadaEm)}</span><span class="grow" style="flex:1"></span><button class="sm" data-act="inbTask" data-id="${n.id}">→ Tarefa</button><button class="sm" data-act="inbPen" data-id="${n.id}">→ Pendência</button><button class="icon danger" data-act="inbDel" data-id="${n.id}">✕</button></div></div>`).join('')||'<div class="empty">Caixa vazia. 🎉</div>'}</div>`;
 }
 function vCfg(){
   const s=S.settings,inp=(k,l,type='text',extra='')=>`<div><label>${l}</label><input type="${type}" value="${h(s[k])}" data-input="set" data-k="${k}" ${extra}></div>`;
@@ -716,7 +701,7 @@ function vCfg(){
       <li>Horário do almoço — padrão 12:00–13:00</li><li>Jornada na escala 5x2 (a partir de 16/12) — padrão 08:24 por dia (2h a menos por semana)</li>
       <li>Dia do acompanhamento da OS 425960 — padrão quinta (aba Rotinas)</li><li>PTU A400 — padrão mensal, dia 5 (aba Rotinas)</li>
       <li>Carga TNUMM A900 — rotina pausada até definir a periodicidade</li><li>Sextas de home office à tarde — alternância a partir de ${brY(s.hoSextaRef)}</li>
-      <li>Modelo de encerramento de OS — revise o texto abaixo</li><li>Outros prazos (próximo reajuste, fechamentos) — adicione em Marcos</li></ul></div>
+      <li>Modelo de encerramento de OS — revise o texto abaixo</li><li>Outros prazos (próximo reajuste, fechamentos) — adicione em Marcos</li><li>Título do topo — padrão “Meu Trabalho 2027” (altere em Perfil)</li></ul></div>
   <div class="panel"><h3>Perfil</h3><div class="fg" style="margin-top:10px">${inp('titulo','Título')}${inp('nome','Nome')}${inp('cargo','Cargo')}${inp('empresa','Empresa')}</div></div>
   <div class="panel"><h3>Jornada</h3><div class="fg" style="margin-top:10px">${inp('inicio','Entrada','time')}${inp('jornada','Jornada atual (HH:MM)')}${inp('almocoIni','Almoço início','time')}${inp('almocoFim','Almoço fim','time')}${inp('folga','Folga para imprevistos (%)','number','min="0" max="60"')}${inp('jornadaNova','Nova jornada 5x2 (HH:MM)')}${inp('jornadaNovaDesde','A partir de','date')}${inp('maxGrandes','Máx. tarefas grandes por dia','number','min="1" max="10"')}${inp('pico','Período de maior rendimento')}</div>
     <p class="help">Disponível para planejar por dia = jornada − folga. Hoje: ${fmtMin(disponivel(today()))} de ${fmtMin(jornada(today()))}.</p></div>
@@ -742,11 +727,12 @@ const sel=(name,opts,v)=>`<select name="${name}">${opts.map(o=>`<option value="$
 const ckToText=c=>(c||[]).map(x=>(x.ok?'✓ ':'')+x.t).join('\n');
 const textToCk=s=>s.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const ok=/^(✓|\[x\])/i.test(l);return {t:l.replace(/^(✓|\[x\]|\[ \])\s*/i,''),ok}});
 function taskForm(t,ctx={}){
-  const n=!t;t=t||{titulo:ctx.titulo||'',projetoId:ctx.p||S.projetos[0].id,prioridade:'media',status:'afazer',tipo:'Execução',os:'',data:ctx.d??nextWork(today()),prazo:'',estimativa:30,solicitante:'',checklist:[],obs:'',hora:ctx.hora||'',links:[]};
+  const n=!t;t=t||{titulo:ctx.titulo||'',projetoId:ctx.p||'',area:ctx.p?areaOfProj(ctx.p):(UI.area||'unimed'),prioridade:'media',status:'afazer',tipo:'Execução',os:'',data:ctx.d??nextWork(today()),prazo:'',estimativa:30,solicitante:'',checklist:[],obs:'',hora:ctx.hora||'',links:[]};
   modal.ctx={type:'task',id:n?null:t.id,inbox:ctx.inbox};
   modal(`<h2>${n?'Nova tarefa':'Editar tarefa'}</h2><form class="fg" onsubmit="return false">
     <div class="full"><label>Título</label><input name="titulo" value="${h(t.titulo)}" required></div>
-    <div><label>Projeto / área</label><select name="projetoId">${projOptions(t.projetoId)}</select></div>
+    <div><label>Área</label>${areaSel(areaOf(t))}</div>
+    <div><label>Projeto</label><select name="projetoId" data-change="projArea">${projOptions(t.projetoId,'— Sem projeto')}</select></div>
     <div><label>Prioridade</label>${sel('prioridade',PRIO,t.prioridade)}</div>
     <div><label>Status</label>${sel('status',STATUS,t.status)}</div>
     <div><label>Tipo</label>${sel('tipo',TIPOS.map(x=>[x,x]),t.tipo)}</div>
@@ -764,18 +750,19 @@ function taskForm(t,ctx={}){
   </form><div class="mfoot">${n?'':`<button class="danger" data-act="delTask" data-id="${t.id}">Excluir</button><span style="flex:1"></span>`}<button data-act="closeModal">Cancelar</button><button class="pri" data-act="saveTask">Salvar</button></div>`);
 }
 function rotForm(r,fromTask){
-  const n=!r;r=r||{titulo:fromTask?.titulo||'',projetoId:fromTask?.projetoId||S.projetos[0].id,prioridade:fromTask?.prioridade||'media',tipo:fromTask?.tipo||'Execução',estimativa:fromTask?.estimativa||30,os:fromTask?.os||'',freq:'semanal',dias:fromTask?.data?[dow(fromTask.data)].filter(x=>x>0&&x<6):[1],diaMes:fromTask?.data?+fromTask.data.slice(8):1,dataFixa:'',checklist:(fromTask?.checklist||[]).map(c=>c.t),ativo:true};
+  const n=!r;r=r||{titulo:fromTask?.titulo||'',projetoId:fromTask?.projetoId||'',area:fromTask?areaOf(fromTask):(UI.area||'unimed'),prioridade:fromTask?.prioridade||'media',tipo:fromTask?.tipo||'Execução',estimativa:fromTask?.estimativa||30,os:fromTask?.os||'',freq:'semanal',dias:fromTask?.data?[dow(fromTask.data)]:[1],diaMes:fromTask?.data?+fromTask.data.slice(8):1,dataFixa:'',checklist:(fromTask?.checklist||[]).map(c=>c.t),ativo:true};
   modal.ctx={type:'rot',id:n?null:r.id,fromTask:fromTask?.id};
   modal(`<h2>${n?'Nova rotina':'Editar rotina'}</h2><form class="fg" data-freq="${r.freq}" onsubmit="return false">
     <div class="full"><label>Título</label><input name="titulo" value="${h(r.titulo)}"></div>
-    <div><label>Projeto / área</label><select name="projetoId">${projOptions(r.projetoId)}</select></div>
+    <div><label>Área</label>${areaSel(areaOf(r))}</div>
+    <div><label>Projeto</label><select name="projetoId" data-change="projArea">${projOptions(r.projetoId,'— Sem projeto')}</select></div>
     <div><label>Prioridade</label>${sel('prioridade',PRIO,r.prioridade)}</div>
     <div><label>Tipo</label>${sel('tipo',TIPOS.map(x=>[x,x]),r.tipo)}</div>
     <div><label>Tempo estimado (min)</label><input type="number" min="0" step="5" name="estimativa" value="${h(r.estimativa)}"></div>
     <div><label>Horário (opcional)</label><input type="time" name="hora" step="900" value="${h(r.hora||'')}"></div>
     <div><label>Frequência</label><select name="freq" data-change="freq">${[['diaria','Diária (dias úteis)'],['semanal','Semanal'],['mensal','Mensal'],['data','Dia fixo (uma vez)']].map(o=>`<option value="${o[0]}" ${o[0]===r.freq?'selected':''}>${o[1]}</option>`).join('')}</select></div>
     <div><label>Nº da OS (opcional)</label><input name="os" value="${h(r.os||'')}"></div>
-    <div class="full f-sem"><label>Dias da semana</label><div class="days">${[1,2,3,4,5].map(d=>`<label><input type="checkbox" name="dia" value="${d}" ${(r.dias||[]).includes(d)?'checked':''}> ${DOW[d]}</label>`).join('')}</div></div>
+    <div class="full f-sem"><label>Dias da semana</label><div class="days">${[1,2,3,4,5,6,0].map(d=>`<label><input type="checkbox" name="dia" value="${d}" ${(r.dias||[]).includes(d)?'checked':''}> ${DOW[d]}</label>`).join('')}</div></div>
     <div class="full f-mes"><label>Dia do mês</label><input type="number" min="1" max="31" name="diaMes" value="${h(r.diaMes||1)}"><div class="help">Se cair em fim de semana, vai para o próximo dia útil.</div></div>
     <div class="full f-data"><label>Data</label><input type="date" name="dataFixa" value="${h(r.dataFixa||'')}"></div>
     <div class="full"><label>Checklist padrão (uma por linha)</label><textarea name="checklist">${h((r.checklist||[]).join('\n'))}</textarea></div>
@@ -783,33 +770,23 @@ function rotForm(r,fromTask){
     <label class="full" style="display:flex;gap:6px;align-items:center;color:var(--text)"><input type="checkbox" name="ativo" ${r.ativo?'checked':''}> Rotina ativa</label>
   </form><div class="mfoot"><button data-act="closeModal">Cancelar</button><button class="pri" data-act="saveRot">Salvar</button></div>`);
 }
-function reuForm(r){
-  const n=!r;r=r||{titulo:'',data:nextWork(today()),hora:'',participantes:'',pauta:'',notas:'',passos:[],projetoId:'adm'};
-  modal.ctx={type:'reu',id:n?null:r.id};
-  modal(`<h2>${n?'Nova reunião':'Editar reunião'}</h2><form class="fg" onsubmit="return false">
-    <div class="full"><label>Assunto</label><input name="titulo" value="${h(r.titulo)}"></div>
-    <div><label>Data</label><input type="date" name="data" value="${h(r.data)}"></div><div><label>Hora</label><input type="time" name="hora" value="${h(r.hora)}"></div>
-    <div><label>Projeto / área</label><select name="projetoId">${projOptions(r.projetoId)}</select></div><div><label>Participantes</label><input name="participantes" value="${h(r.participantes)}"></div>
-    <div class="full"><label>Pauta</label><textarea name="pauta">${h(r.pauta)}</textarea></div>
-    <div class="full"><label>Anotações</label><textarea name="notas">${h(r.notas)}</textarea></div>
-    <div class="full"><label>Próximos passos (um por linha — cada um pode virar tarefa)</label><textarea name="passos">${h((r.passos||[]).map(p=>p.t).join('\n'))}</textarea></div>
-  </form><div class="mfoot"><button data-act="closeModal">Cancelar</button><button class="pri" data-act="saveReu">Salvar</button></div>`);
-}
 function penForm(p,ctx={}){
-  const n=!p;p=p||{quem:'',oque:ctx.oque||'',os:'',desde:today(),cobrar:addWork(today(),2),obs:''};
+  const n=!p;p=p||{quem:'',oque:ctx.oque||'',os:'',desde:today(),cobrar:addWork(today(),2),obs:'',area:UI.area||'unimed'};
   modal.ctx={type:'pen',id:n?null:p.id,inbox:ctx.inbox};
   modal(`<h2>${n?'Nova pendência':'Editar pendência'}</h2><form class="fg" onsubmit="return false">
     <div class="full"><label>O que estou esperando</label><input name="oque" value="${h(p.oque)}"></div>
+    <div class="full"><label>Área</label>${areaSel(p.area||'unimed')}</div>
     <div><label>De quem</label><input name="quem" value="${h(p.quem)}" placeholder="Solicitante, TI…"></div><div><label>Nº da OS</label><input name="os" inputmode="numeric" value="${h(p.os)}"></div>
     <div><label>Desde</label><input type="date" name="desde" value="${h(p.desde)}"></div><div><label>Cobrar em</label><input type="date" name="cobrar" value="${h(p.cobrar)}"></div>
     <div class="full"><label>Observações</label><textarea name="obs">${h(p.obs)}</textarea></div>
   </form><div class="mfoot"><button data-act="closeModal">Cancelar</button><button class="pri" data-act="savePen">Salvar</button></div>`);
 }
 function projForm(p,parent){
-  const n=!p;p=p||{nome:'',cor:'#0EA5E9',parentId:parent||''};modal.ctx={type:'proj',id:n?null:p.id};
+  const n=!p;p=p||{nome:'',cor:'#0EA5E9',parentId:parent||'',area:parent?areaOfProj(parent):(UI.area||'unimed')};modal.ctx={type:'proj',id:n?null:p.id};
   const canNest=n||!kids(p.id).length;
   modal(`<h2>${n?(p.parentId?'Novo subprojeto':'Novo projeto / área'):'Editar projeto'}</h2><form class="fg" onsubmit="return false">
     <div><label>Nome</label><input name="nome" value="${h(p.nome)}"></div><div><label>Cor</label><input type="color" name="cor" value="${h(p.cor)}" style="height:38px;padding:3px"><div class="help">Subprojetos usam a cor do projeto principal.</div></div>
+    <div class="full"><label>Área</label>${areaSel(p.parentId?areaOfProj(p.parentId):(p.area||'unimed'))}<div class="help">Subprojetos ficam na área do projeto principal.</div></div>
     ${canNest?`<div class="full"><label>Dentro de</label><select name="parentId">${projOptions(p.parentId||'','— (projeto principal)',true,p.id)}</select></div>`:'<div class="full help">Este projeto tem subprojetos, então continua como principal.</div>'}
   </form><div class="mfoot">${n?'':`<button class="danger" data-act="delProj" data-id="${p.id}">Excluir</button><span style="flex:1"></span>`}<button data-act="closeModal">Cancelar</button><button class="pri" data-act="saveProj">Salvar</button></div>`);
 }
@@ -823,7 +800,8 @@ const ACT={
   goToday:()=>{UI.week=weekIdx(today());draw._jump=true;draw()},
   view:el=>{UI.view=el.dataset.v;save()},
   calNav:el=>{const[y,m]=UI.cal.split('-').map(Number);const d=new Date(y,m-1+(+el.dataset.n),1);UI.cal=ds(d).slice(0,7);draw()},
-  calDay:el=>{UI.week=weekIdx(el.dataset.d);if(UI.tab!=='tem')UI.tab='plan';else UI.tempoDay=el.dataset.d;draw._jump=true;save()},
+  calDay:el=>{UI.week=weekIdx(el.dataset.d);UI.tab='plan';UI.dayD=el.dataset.d;draw._jump=true;save()},
+  setArea:el=>{UI.area=el.dataset.a;UI.filtro='';save()},
   theme:()=>{S.settings.theme=S.settings.theme==='light'?'dark':'light';save()},
   ho:el=>{const d=el.dataset.d,cyc={none:'full',full:'tarde',tarde:'none'};S.hoOverride[d]=cyc[hoOf(d)];save()},
   toggleCard:(el,id)=>{UI.open[id]=!UI.open[id];draw()},
@@ -838,9 +816,9 @@ const ACT={
   closeModal:()=>closeModal(),
   saveTask:()=>{const f=F(),c=modal.ctx;if(!f.titulo.value.trim())return toast('Dê um título à tarefa');
     let t=c.id?task(c.id):{id:uid(),criadaEm:today(),checklist:[],log:[]};
-    const nv={titulo:f.titulo.value.trim(),projetoId:f.projetoId.value,prioridade:f.prioridade.value,tipo:f.tipo.value,os:f.os.value.trim(),data:f.data.value,hora:f.hora.value,prazo:f.prazo.value,estimativa:+f.estimativa.value||0,solicitante:f.solicitante.value.trim(),checklist:textToCk(f.checklist.value),obs:f.obs.value,links:textToLinks(f.links.value)};
+    const nv={titulo:f.titulo.value.trim(),projetoId:f.projetoId.value,area:f.projetoId.value?areaOfProj(f.projetoId.value):f.area.value,prioridade:f.prioridade.value,tipo:f.tipo.value,os:f.os.value.trim(),data:f.data.value,hora:f.hora.value,prazo:f.prazo.value,estimativa:+f.estimativa.value||0,solicitante:f.solicitante.value.trim(),checklist:textToCk(f.checklist.value),obs:f.obs.value,links:textToLinks(f.links.value)};
     if(c.id){const ch=[];const fd=(k,l,fm=x=>x||'—')=>{if((t[k]||'')!==(nv[k]||''))ch.push(l+' '+fm(t[k])+' → '+fm(nv[k]))};
-      fd('data','dia',x=>x?br(x):'sem dia');fd('hora','horário');fd('prazo','prazo',x=>x?br(x):'—');fd('prioridade','prioridade',x=>prio(x)[1]);fd('projetoId','projeto',x=>projLabel(x));
+      fd('data','dia',x=>x?br(x):'sem dia');fd('hora','horário');fd('prazo','prazo',x=>x?br(x):'—');fd('prioridade','prioridade',x=>prio(x)[1]);fd('projetoId','projeto',x=>projLabel(x));fd('area','área',x=>areaInfo(x||'unimed')[1]);
       if(t.titulo!==nv.titulo)ch.push('título');if(+t.estimativa!==nv.estimativa)ch.push('tempo '+fmtMin(t.estimativa)+' → '+fmtMin(nv.estimativa));if(linksToText(t.links)!==linksToText(nv.links))ch.push('links');if(ckToText(t.checklist)!==ckToText(nv.checklist))ch.push('checklist');if((t.obs||'')!==nv.obs)ch.push('observações');
       if(ch.length)logT(t,'Editada: '+ch.join(' · '))}
     else logT(t,'Criada');
@@ -853,30 +831,20 @@ const ACT={
   editRot:(el,id)=>rotForm(S.rotinas.find(r=>r.id===id)),
   saveRot:()=>{const f=F(),c=modal.ctx;if(!f.titulo.value.trim())return toast('Dê um título à rotina');
     let r=c.id?S.rotinas.find(x=>x.id===c.id):{id:uid()};
-    Object.assign(r,{titulo:f.titulo.value.trim(),projetoId:f.projetoId.value,prioridade:f.prioridade.value,tipo:f.tipo.value,estimativa:+f.estimativa.value||0,hora:f.hora.value,os:f.os.value.trim(),freq:f.freq.value,
+    Object.assign(r,{titulo:f.titulo.value.trim(),projetoId:f.projetoId.value,area:f.projetoId.value?areaOfProj(f.projetoId.value):f.area.value,prioridade:f.prioridade.value,tipo:f.tipo.value,estimativa:+f.estimativa.value||0,hora:f.hora.value,os:f.os.value.trim(),freq:f.freq.value,
       dias:[...$('#modal form').querySelectorAll('input[name=dia]:checked')].map(x=>+x.value),diaMes:+f.diaMes.value||1,dataFixa:f.dataFixa.value,checklist:f.checklist.value.split('\n').map(s=>s.trim()).filter(Boolean),nota:f.nota.value.trim(),ativo:f.ativo.checked});
     if(!c.id)S.rotinas.push(r);
     if(c.fromTask){const t=task(c.fromTask);if(t&&!t.rotinaId){t.rotinaId=r.id;if(t.data)S.gen[r.id+'|'+t.data]=1}}
     // atualiza instâncias futuras ainda não iniciadas
     let upd=0;S.tarefas=S.tarefas.filter(t=>{if(t.rotinaId!==r.id||!t.data||t.data<today()||t.status!=='afazer'||t.id===c.fromTask)return true;
       if(!rotinaMatch(r,t.data)){delete S.gen[r.id+'|'+t.data];upd++;return false}
-      Object.assign(t,{titulo:r.titulo,projetoId:r.projetoId,prioridade:r.prioridade,tipo:r.tipo,estimativa:r.estimativa,os:r.os,hora:r.hora||''});if(!t.checklist.some(x=>x.ok))t.checklist=r.checklist.map(x=>({t:x,ok:false}));upd++;return true});
+      Object.assign(t,{titulo:r.titulo,projetoId:r.projetoId,area:r.area,prioridade:r.prioridade,tipo:r.tipo,estimativa:r.estimativa,os:r.os,hora:r.hora||''});if(!t.checklist.some(x=>x.ok))t.checklist=r.checklist.map(x=>({t:x,ok:false}));upd++;return true});
     closeModal();save();toast(c.id?`Rotina salva${upd?' · próximos cartões atualizados':''}`:'Rotina criada')},
   delRot:async(el,id)=>{const r=S.rotinas.find(x=>x.id===id);if(!await ask(`Excluir a rotina “${r.titulo}”?\nOs cartões futuros ainda não iniciados também serão removidos.`))return;
     S.rotinas=S.rotinas.filter(x=>x.id!==id);S.tarefas=S.tarefas.filter(t=>!(t.rotinaId===id&&t.data>=today()&&t.status==='afazer'));toast('Rotina excluída');save()},
-  newReu:()=>reuForm(),editReu:(el,id)=>reuForm(S.reunioes.find(r=>r.id===id)),
-  saveReu:()=>{const f=F(),c=modal.ctx;if(!f.titulo.value.trim())return toast('Informe o assunto');let r=c.id?S.reunioes.find(x=>x.id===c.id):{id:uid()};
-    const old=r.passos||[];
-    Object.assign(r,{titulo:f.titulo.value.trim(),data:f.data.value||today(),hora:f.hora.value,projetoId:f.projetoId.value,participantes:f.participantes.value,pauta:f.pauta.value,notas:f.notas.value,
-      passos:f.passos.value.split('\n').map(s=>s.trim()).filter(Boolean).map(t=>({t,tarefaId:(old.find(o=>o.t===t)||{}).tarefaId}))});
-    if(!c.id)S.reunioes.push(r);closeModal();save();toast('Reunião salva')},
-  delReu:async(el,id)=>{if(!await ask('Excluir esta reunião?'))return;S.reunioes=S.reunioes.filter(x=>x.id!==id);save()},
-  passoTarefa:(el,id)=>{const r=S.reunioes.find(x=>x.id===id),ps=r.passos[+el.dataset.i];const d=nextWork(addD(r.data>today()?r.data:today(),1));
-    const t={id:uid(),titulo:ps.t,projetoId:r.projetoId||'adm',prioridade:'media',tipo:'Follow-up',estimativa:30,status:'afazer',data:d,hora:'',prazo:'',os:'',solicitante:'',checklist:[],links:[],log:[{d:new Date().toISOString(),a:'Criada a partir da reunião “'+r.titulo+'”'}],obs:'Da reunião: '+r.titulo,criadaEm:today()};
-    S.tarefas.push(t);ps.tarefaId=t.id;toast('Tarefa criada para '+DOW[dow(d)]+' '+br(d));save()},
   newPen:()=>penForm(),editPen:(el,id)=>penForm(S.pendencias.find(p=>p.id===id)),
   savePen:()=>{const f=F(),c=modal.ctx;if(!f.oque.value.trim())return toast('Descreva a pendência');let p=c.id?S.pendencias.find(x=>x.id===c.id):{id:uid(),resolvida:false,cobrancas:[]};
-    Object.assign(p,{oque:f.oque.value.trim(),quem:f.quem.value.trim(),os:f.os.value.trim(),desde:f.desde.value||today(),cobrar:f.cobrar.value,obs:f.obs.value});
+    Object.assign(p,{oque:f.oque.value.trim(),area:f.area.value,quem:f.quem.value.trim(),os:f.os.value.trim(),desde:f.desde.value||today(),cobrar:f.cobrar.value,obs:f.obs.value});
     logT(p,c.id?'Editada':'Criada');if(!c.id)S.pendencias.push(p);if(c.inbox)S.inbox=S.inbox.filter(n=>n.id!==c.inbox);closeModal();save();toast('Pendência salva')},
   delPen:async(el,id)=>{if(!await ask('Excluir esta pendência?'))return;S.pendencias=S.pendencias.filter(x=>x.id!==id);save()},
   penCobrei:(el,id)=>{const p=S.pendencias.find(x=>x.id===id);(p.cobrancas=p.cobrancas||[]).push(today());p.cobrar=addWork(today(),2);logT(p,'Cobrado · próxima cobrança '+br(p.cobrar));toast('Próxima cobrança: '+br(p.cobrar));save()},
@@ -886,20 +854,13 @@ const ACT={
     const txt=s.modeloEnc.replace(/\{os\}/g,p.os||'—').replace(/\{solicitante\}/g,p.quem||'').replace(/\{assunto\}/g,p.oque||'').replace(/\{desde\}/g,brY(p.desde)).replace(/\{nome\}/g,s.nome);
     logT(p,'Mensagem de encerramento copiada');save(false);copyText(txt).then(()=>toast('Mensagem copiada — cole no Tasy'))},
   newProj:el=>projForm(null,el.dataset.parent),editProj:(el,id)=>projForm(S.projetos.find(p=>p.id===id)),
-  saveProj:()=>{const f=F(),c=modal.ctx;if(!f.nome.value.trim())return toast('Dê um nome');let p=c.id?S.projetos.find(x=>x.id===c.id):{id:uid()};p.nome=f.nome.value.trim();p.cor=f.cor.value;if(f.parentId){p.parentId=f.parentId.value||undefined;if(p.parentId)p.cor=proj(p.parentId).cor}if(!c.id)S.projetos.push(p);closeModal();save()},
-  delProj:async(el,id)=>{if(kids(id).length)return toast('Exclua ou mova os subprojetos antes.');const n=S.tarefas.filter(t=>t.projetoId===id).length+S.rotinas.filter(r=>r.projetoId===id).length+S.reunioes.filter(r=>r.projetoId===id).length;if(n)return toast(`Tem ${n} item(ns) neste projeto. Mova-os para outro antes de excluir.`);if(!await ask('Excluir este projeto?'))return;S.projetos=S.projetos.filter(p=>p.id!==id);closeModal();save()},
-  tempoDay:el=>{UI.tempoDay=el.dataset.d;draw()},
+  saveProj:()=>{const f=F(),c=modal.ctx;if(!f.nome.value.trim())return toast('Dê um nome');let p=c.id?S.projetos.find(x=>x.id===c.id):{id:uid()};p.nome=f.nome.value.trim();p.cor=f.cor.value;if(f.parentId){p.parentId=f.parentId.value||undefined;if(p.parentId)p.cor=proj(p.parentId).cor}if(!p.parentId)p.area=f.area.value;if(!c.id)S.projetos.push(p);closeModal();save()},
+  delProj:async(el,id)=>{if(kids(id).length)return toast('Exclua ou mova os subprojetos antes.');const n=S.tarefas.filter(t=>t.projetoId===id).length+S.rotinas.filter(r=>r.projetoId===id).length+S.pendencias.filter(r=>r.projetoId===id).length;if(n)return toast(`Tem ${n} item(ns) neste projeto. Mova-os para outro antes de excluir.`);if(!await ask('Excluir este projeto?'))return;S.projetos=S.projetos.filter(p=>p.id!==id);closeModal();save()},
   dayD:el=>{UI.dayD=el.dataset.d;draw()},
   copyLink:el=>{copyText(el.dataset.u).then(()=>toast('Endereço copiado'))},
   backupCopy:()=>{copyText(JSON.stringify(S)).then(()=>toast('Backup copiado — cole num e-mail ou nota'))},
   restorePaste:()=>{modal.ctx={type:'paste'};modal(`<h2>Colar backup</h2><textarea id="pasteBk" style="min-height:160px" placeholder="Cole aqui o texto do backup"></textarea><div class="mfoot"><button data-act="closeModal">Cancelar</button><button class="pri" data-act="restorePasteGo">Restaurar</button></div>`)},
   restorePasteGo:()=>{const v=$('#pasteBk').value;closeModal();restoreText(v)},
-  tempoFill:()=>{const d=UI.tempoDay,T=tempoDay(d);tops().forEach(p=>{const ts=S.tarefas.filter(t=>t.data===d&&topId(t.projetoId)===p.id);const r=T[p.id]||(T[p.id]={});if(ts.length){r.pl=ts.length;r.co=ts.filter(isDone).length}});toast('Preenchido a partir do quadro');save()},
-  quickNote:()=>{modal.ctx={type:'note'};modal(`<h2>Anotar rápido</h2><textarea id="qn" placeholder="Pedido, ideia, número de OS… organiza depois." style="min-height:110px"></textarea><div class="mfoot"><button data-act="closeModal">Cancelar</button><button class="pri" data-act="saveNote">Guardar</button></div>`);setTimeout(()=>$('#qn')?.focus(),50)},
-  saveNote:()=>{const v=$('#qn').value.trim();if(!v)return closeModal();S.inbox.unshift({id:uid(),texto:v,criadaEm:today()});closeModal();toast('Guardado na Caixa de entrada');save()},
-  inbTask:(el,id)=>{const n=S.inbox.find(x=>x.id===id);taskForm(null,{titulo:n.texto.split('\n')[0].slice(0,140),inbox:id})},
-  inbPen:(el,id)=>{const n=S.inbox.find(x=>x.id===id);penForm(null,{oque:n.texto.split('\n')[0].slice(0,140),inbox:id})},
-  inbDel:async(el,id)=>{if(!await ask('Apagar esta anotação?','Apagar'))return;S.inbox=S.inbox.filter(x=>x.id!==id);save()},
   addMarco:()=>{const t=$('#mkT').value.trim(),d=$('#mkD').value;if(!t||!d)return toast('Preencha nome e data');S.marcos.push({id:uid(),titulo:t,data:d});save()},
   delMarco:async(el,id)=>{if(!await ask('Remover este marco?','Remover'))return;S.marcos=S.marcos.filter(m=>m.id!==id);save()},
   backup:()=>{if(window.IS_ARTIFACT)return ACT.backupCopy();const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='meu-trabalho-backup-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);toast('Backup gerado')},
@@ -913,18 +874,15 @@ const CHG={
   rot:el=>{UI.rot=el.checked;save()},
   rotAtivo:el=>{const r=S.rotinas.find(x=>x.id===el.dataset.id);r.ativo=el.checked;if(!r.ativo)S.tarefas=S.tarefas.filter(t=>!(t.rotinaId===r.id&&t.data>=today()&&t.status==='afazer'&&(delete S.gen[r.id+'|'+t.data],true)));save()},
   freq:el=>{el.form.dataset.freq=el.value},
+  projArea:el=>{if(el.value&&el.form.area)el.form.area.value=areaOfProj(el.value)},
   hoDia:el=>{const d=+el.dataset.d,s=S.settings;s.hoDias=(s.hoDias||[]).filter(x=>x!==d);if(el.checked)s.hoDias.push(d);save()},
   hoSexta:el=>{S.settings.hoSextaTarde=el.checked;save()},
 };
 const INP={
-  set:el=>{S.settings[el.dataset.k]=el.type==='number'?+el.value:el.value;save(false)},
-  tempo:el=>{const d=UI.tempoDay,T=tempoDay(d),r=T[el.dataset.p]||(T[el.dataset.p]={});const k=el.dataset.k;
-    if(k==='h')r.h=el.value;else r[k]=el.value===''?undefined:Math.max(0,+el.value);
-    const c=document.getElementById('pc-'+el.dataset.p);if(c)c.innerHTML=pctHtml(rowPct(r));$('#tfoot').innerHTML=tempoFoot(d);save(false)}
+  set:el=>{S.settings[el.dataset.k]=el.type==='number'?+el.value:el.value;save(false)}
 };
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const f=ACT[el.dataset.act];if(f){e.preventDefault();f(el,el.dataset.id,e)}});
 document.addEventListener('change',e=>{const el=e.target.closest('[data-change]');if(el&&CHG[el.dataset.change])CHG[el.dataset.change](el,e);
-  if(e.target.dataset.input==='tempo'&&e.target.dataset.k==='h'){const m=parseHM(e.target.value);e.target.value=e.target.value?hhmm(m):'';INP.tempo(e.target)}
   if(e.target.dataset.input==='set'&&['inicio','almocoIni','almocoFim','jornada','jornadaNova','folga','maxGrandes','titulo','nome','cargo','empresa','hoSextaRef','jornadaNovaDesde'].includes(e.target.dataset.k)){if(['jornada','jornadaNova'].includes(e.target.dataset.k)){e.target.value=hhmm(parseHM(e.target.value));S.settings[e.target.dataset.k]=e.target.value}save()}});
 document.addEventListener('input',e=>{const el=e.target.closest('[data-input]');if(el&&INP[el.dataset.input])INP[el.dataset.input](el,e)});
 
