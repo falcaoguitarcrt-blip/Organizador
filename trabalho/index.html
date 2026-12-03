@@ -485,8 +485,9 @@ function header(){
     <h1 class="ttl">${h(s.titulo)}</h1>
     <div class="sub">${h(s.nome)} · ${h(s.cargo)} · ${h(s.empresa)}</div>
     <div class="seg areaseg"><button class="${!UI.area?'on':''}" data-act="setArea" data-a="">Todos</button>${AREAS.map(a=>`<button class="${UI.area===a[0]?'on':''}" data-act="setArea" data-a="${a[0]}"><i style="background:${a[2]}"></i>${h(a[1])}</button>`).join('')}</div>
+    <div class="count"><span class="n">${+t.slice(8)}</span><span class="l"><b>${DOWL[dow(t)]}${dow(t)%6?'-feira':''}</b><br><span class="muted small">${MES[+t.slice(5,7)-1]} de ${t.slice(0,4)}</span></span></div>
     <div class="chips">
-      <span class="chip">${DOWL[dow(t)]}, ${brY(t)} · <b>${hoLabel[hoOf(t)]}</b></span>
+      ${isWork(t)?`<span class="chip"><b>${hoLabel[hoOf(t)]}</b></span>`:''}
       <span class="chip">Hoje: <b>${hj.length}</b> tarefas · <b>${hjd}</b> concluídas</span>
       ${isWork(t)&&(!UI.area||UI.area==='unimed')?`<span class="chip ${carga>disp?'bad':''}">Carga: <b>${fmtMin(carga)}</b> / ${fmtMin(disp)}</span>`:''}
       <span class="chip ${at?'bad':'ok'}">Atrasadas: <b>${at}</b></span>
@@ -914,6 +915,7 @@ document.addEventListener('pointerup',e=>endDrag(e));
 document.addEventListener('pointercancel',e=>endDrag(e,true));
 
 draw._first=true;draw();
+let _hoje=today();setInterval(()=>{if(today()!==_hoje){_hoje=today();draw()}},60000);
 </script>
 </body>
 </html>
