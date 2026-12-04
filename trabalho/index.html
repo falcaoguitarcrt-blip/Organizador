@@ -384,7 +384,7 @@ function load(){try{const r=localStorage.getItem(KEY);if(r)return migrate(JSON.p
 let S=load()||seed();
 let UI={tab:'plan',week:weekIdx(today()),view:'dias',dayD:today(),filtro:'',area:'',mes:today().slice(0,7),rot:true,tempoDay:nextWork(today())>addD(monday(today()),4)?monday(today()):(isWork(today())?today():monday(today())),cal:today().slice(0,7),open:{}};
 try{Object.assign(UI,JSON.parse(localStorage.getItem(UIKEY)||'{}'),{week:weekIdx(today()),open:{}})}catch(e){}
-if(!['plan','proj','rot','pen','est','cfg'].includes(UI.tab))UI.tab='plan';
+if(!['plan','proj','rot','pen','cfg'].includes(UI.tab))UI.tab='plan';
 function save(render=true){try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(UIKEY,JSON.stringify({tab:UI.tab,view:UI.view,filtro:UI.filtro,area:UI.area,rot:UI.rot}))}catch(e){toast('Não foi possível salvar no navegador — faça um Backup.')}if(render)draw()}
 
 /* ============ regras de domínio ============ */
@@ -476,7 +476,7 @@ function draw(){
   const ws=weekStart(UI.week);
   ensureRoutines([0,1,2,3,4,5,6].map(i=>addD(ws,i)).concat(UI.view==='mes'&&UI.tab==='plan'?Array.from({length:42},(_,i)=>addD(monday(UI.mes+'-01'),i)):[]).concat(UI.tab!=='plan'?[nextWork(today())]:[]));
   const board=document.querySelector('.board'),bl=board?board.scrollLeft:0,wl=document.querySelector('.weeks')?.scrollLeft,y=window.scrollY;
-  $('#app').innerHTML=header()+tabs()+'<main>'+({plan:vPlan,proj:vProj,rot:vRot,pen:vPen,est:vStats,cfg:vCfg}[UI.tab]||vPlan)()+'</main>';
+  $('#app').innerHTML=header()+tabs()+'<main>'+({plan:vPlan,proj:vProj,rot:vRot,pen:vPen,cfg:vCfg}[UI.tab]||vPlan)()+'</main>';
   const nb=document.querySelector('.board');if(nb){const tc=nb.querySelector('.col.today');if((draw._first||draw._jump)&&tc)nb.scrollLeft=tc.offsetLeft-nb.offsetLeft-8;else nb.scrollLeft=bl}draw._first=false;
   const wk=document.querySelector('.weeks');if(wk){if(wl!=null&&!draw._jump)wk.scrollLeft=wl;else{const on=wk.querySelector('.wk.on');if(on)wk.scrollLeft=on.offsetLeft-wk.offsetLeft-40}draw._jump=false}
   window.scrollTo(0,y);
@@ -519,7 +519,7 @@ function calendar(){
     <div class="calg">${g}</div><div class="calleg"><span><i style="background:var(--accent)"></i>marco</span><span><i style="background:var(--muted)"></i>compromisso</span><span><i style="background:var(--yellow)"></i>prazo de tarefa</span><span>toque no dia para abrir a semana</span></div></div>`;
 }
 function tabs(){
-  const T=[['plan','Planejamento semanal'],['proj','Projetos'],['rot','Rotinas'],['pen','Pendências / Follow-ups'],['est','Estatísticas'],['cfg','Ajustes']];
+  const T=[['plan','Planejamento semanal'],['proj','Projetos'],['rot','Rotinas'],['pen','Pendências / Follow-ups'],['cfg','Ajustes']];
   return `<nav class="tabs">${T.map(([k,l])=>`<button class="tab ${UI.tab===k?'on':''}" data-act="tab" data-tab="${k}">${l}${k==='pen'&&pendCobrar().length?`<span class="bdg" style="background:var(--red);color:#fff">${pendCobrar().length}</span>`:''}</button>`).join('')}</nav>`;
 }
 function weekStrip(){
@@ -679,36 +679,6 @@ function vPen(){
 }
 function hbars(items,fmt){const max=Math.max(1,...items.map(i=>i.v));
   return `<div class="hbars">${items.map(i=>`<div class="hb" title="${h(i.l)}: ${fmt(i.v)}"><span class="lb">${i.c?`<span class="dot" style="background:${i.c}"></span>`:''}${h(i.l)}</span><span class="tr"><div style="width:${i.v/max*100}%"></div></span><span class="vv">${fmt(i.v)}</span></div>`).join('')||'<div class="muted small">Sem dados ainda.</div>'}</div>`}
-function vStats(){
-  const t=today(),cw=weekIdx(t),ws=weekStart(cw),we=addD(ws,6),mo=t.slice(0,7);
-  const TS=S.tarefas.filter(inArea);
-  const wk=TS.filter(x=>x.data>=ws&&x.data<=we),wd=wk.filter(isDone).length;
-  const mt=TS.filter(x=>x.data&&x.data.slice(0,7)===mo),md=mt.filter(isDone).length;
-  const pc=(a,b)=>b?Math.round(a/b*100):0;
-  const done=TS.filter(isDone);
-  let noPrazo=0,fora=0;done.forEach(x=>{const ref=x.prazo||x.data;if(!ref||!x.concluidaEm)return;x.concluidaEm<=ref?noPrazo++:fora++});
-  const atr=atrasadas().length;
-  const porProj=tops().map(p=>{const ts=TS.filter(x=>topId(x.projetoId)===p.id&&!x.rotinaId);return {l:p.nome,c:p.cor,v:pc(ts.filter(isDone).length,ts.length),n:ts.length}}).filter(x=>x.n);
-  const porArea=AREAS.map(a=>{const ts=S.tarefas.filter(x=>areaOf(x)===a[0]&&!x.rotinaId);return {l:a[1],c:a[2],v:pc(ts.filter(isDone).length,ts.length),n:ts.length}}).filter(x=>x.n);
-  const tipos=TIPOS.map(k=>({l:k,v:done.filter(x=>x.tipo===k).reduce((a,x)=>a+(+x.estimativa||0),0)})).filter(x=>x.v).sort((a,b)=>b.v-a.v);
-  const last=[];for(let i=Math.max(0,cw-7);i<=cw;i++){const a=weekStart(i),b=addD(a,6),ts=TS.filter(x=>x.data>=a&&x.data<=b);last.push({i,p:pc(ts.filter(isDone).length,ts.length),n:ts.length})}
-  const tot=noPrazo+fora;
-  return `<div class="sect"><h2>Estatísticas${UI.area?' · '+h(areaInfo(UI.area)[1]):''}</h2><span class="muted small">Atualizam sempre que um cartão vai para Concluído. Use o filtro de área no topo.</span></div>
-  <div class="kpis">
-    <div class="kpi"><div class="k">Semana atual (S${cw+1})</div><div class="v">${pc(wd,wk.length)}%</div><div class="k">${wd} de ${wk.length} tarefas</div></div>
-    <div class="kpi"><div class="k">Mês de ${MES[+mo.slice(5)-1]}</div><div class="v">${pc(md,mt.length)}%</div><div class="k">${md} de ${mt.length} tarefas</div></div>
-    <div class="kpi"><div class="k">Concluídas no prazo</div><div class="v">${tot?pc(noPrazo,tot)+'%':'—'}</div><div class="k">${noPrazo} no prazo · ${fora} fora</div></div>
-    <div class="kpi"><div class="k">Atrasadas agora</div><div class="v ${atr?'red':''}">${atr}</div><div class="k">${pendCobrar().length} pendência(s) para cobrar</div></div>
-  </div>
-  <div class="grid" style="margin-top:12px;grid-template-columns:repeat(auto-fill,minmax(340px,1fr))">
-    <div class="panel"><h3>Progresso semanal (% concluído)</h3><div class="cols">${last.map(x=>`<div class="c ${x.i===cw?'cur':''}" title="S${x.i+1}: ${x.p}% de ${x.n} tarefas"><small>${x.n?x.p+'%':''}</small><div class="b" style="height:${x.p}%"></div></div>`).join('')}</div><div class="colsx">${last.map(x=>`<span>S${x.i+1}</span>`).join('')}</div></div>
-    <div class="panel"><h3>No prazo × fora do prazo</h3>${tot?`<div class="split"><div style="width:${noPrazo/tot*100}%;background:var(--green)" title="No prazo: ${noPrazo}"></div><div style="width:${fora/tot*100}%;background:var(--red)" title="Fora do prazo: ${fora}"></div></div>
-      <div class="legend"><span>✓ No prazo: <b>${noPrazo}</b></span><span>✕ Fora do prazo: <b>${fora}</b></span></div>`:'<p class="muted small">Conclua tarefas para ver este indicador.</p>'}</div>
-    ${!UI.area?`<div class="panel"><h3>Progresso por área <span class="muted small">(sem rotinas)</span></h3>${hbars(porArea,v=>v+'%')}</div>`:''}
-    <div class="panel"><h3>Progresso por projeto <span class="muted small">(sem rotinas)</span></h3>${hbars(porProj,v=>v+'%')}</div>
-    <div class="panel"><h3>O que mais toma seu tempo <span class="muted small">(tempo estimado das concluídas, por tipo)</span></h3>${hbars(tipos,v=>fmtMin(v))}</div>
-  </div>`;
-}
 function vCfg(){
   const s=S.settings,inp=(k,l,type='text',extra='')=>`<div><label>${l}</label><input type="${type}" value="${h(s[k])}" data-input="set" data-k="${k}" ${extra}></div>`;
   return `<div class="sect"><h2>Ajustes</h2></div>
