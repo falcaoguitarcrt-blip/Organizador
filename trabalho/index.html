@@ -56,6 +56,7 @@ header.top{display:grid;grid-template-columns:1fr 290px;gap:18px;background:var(
 .cd .dots{position:absolute;left:0;right:0;bottom:1px;display:flex;justify-content:center;gap:2px}
 .cd .dots i{width:4px;height:4px;border-radius:50%;background:var(--yellow)}
 .cd .dots i.m{background:var(--accent)}
+.cd .dots i.t{background:var(--muted)}
 .calleg{display:flex;gap:10px;font-size:11px;color:var(--muted);margin-top:6px;flex-wrap:wrap}
 .calleg i{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:4px;vertical-align:middle}
 /* tabs */
@@ -292,71 +293,40 @@ function copyText(txt){const fb=()=>{const ta=document.createElement('textarea')
   if(navigator.clipboard&&window.isSecureContext){return navigator.clipboard.writeText(txt).catch(fb)}fb();return Promise.resolve()}
 
 /* ============ dados iniciais ============ */
+/* Agenda atual (importada em 04/12/2026 do Google Agenda) */
+const AGENDA=[
+ {a:'lazer',d:'2026-12-05',h:'08:00',t:'Entregar a chave ao Raphael',s:'Receber o saldo de R$ 350,00',k:1},
+ {a:'lazer',d:'2026-12-05',t:'Locação: Raphael'},
+ {a:'unimed',d:'2026-12-07',t:'PTU A-400, A-410 e A-450'},
+ {a:'lazer',d:'2026-12-11',h:'18:30',t:'Entregar as chaves à Flávia',s:'Receber o saldo de R$ 630,00',k:1},
+ {a:'lazer',d:'2026-12-12',f:'2026-12-13',t:'Locação: Flávia'},
+ {a:'lazer',d:'2026-12-19',h:'08:30',t:'Entregar a chave ao Thiago',s:'Devolução às 22h30 · saldo de R$ 350,00',k:1},
+ {a:'lazer',d:'2026-12-19',t:'Locação: Thiago Souza',s:'Das 08h30 às 22h30'},
+ {a:'unimed',d:'2026-12-20',t:'PTU A-400, A-410 e A-450',s:'Cai num domingo'},
+ {a:'lazer',d:'2026-12-23',h:'18:30',t:'Entregar as chaves ao Marcelo',s:'Saldo de R$ 2.100,00',k:1},
+ {a:'lazer',d:'2026-12-24',f:'2026-12-27',t:'Locação: Marcelo (Natal)'},
+ {a:'lazer',d:'2026-12-30',h:'18:30',t:'Entregar as chaves à Elaine',s:'Saldo de R$ 2.450,00',k:1},
+ {a:'lazer',d:'2026-12-31',f:'2027-01-03',t:'Locação: Elaine (Réveillon)'},
+ {a:'unimed',d:'2027-01-07',t:'PTU A-400, A-410 e A-450'},
+ {a:'unimed',d:'2027-01-20',t:'PTU A-400, A-410 e A-450 + carga do TNUMM'},
+ {a:'lazer',d:'2027-01-24',t:'Pré-reserva: Keila',s:'Aguardando confirmação, valor e entrada',pre:1},
+ {a:'unimed',d:'2027-02-07',t:'PTU A-400, A-410 e A-450',s:'Cai num domingo'},
+ {a:'lazer',d:'2027-02-13',f:'2027-02-14',t:'Locação: Luana Gaban'},
+ {a:'unimed',d:'2027-02-20',t:'PTU A-400, A-410 e A-450',s:'Cai num sábado'}
+];
+function agendaTasks(){const now=new Date().toISOString();return AGENDA.map(e=>{
+  const fim=e.f?`De ${DOW[dow(e.d)]} ${br(e.d)} a ${DOW[dow(e.f)]} ${br(e.f)}`:'';
+  return {id:uid(),titulo:e.t+(e.f?' · até '+br(e.f):''),projetoId:'',area:e.a,prioridade:e.a==='unimed'||e.k?'alta':'media',
+    tipo:e.k?'Atendimento':'Execução',estimativa:e.a==='unimed'?120:(e.k?15:0),status:e.pre?'aguardando':'afazer',data:e.d,hora:e.h||'',prazo:'',os:'',solicitante:'',
+    checklist:[],obs:[fim,e.s].filter(Boolean).join('\n'),links:[],log:[{d:now,a:'Importada da agenda'}],criadaEm:today()}})}
 function seed(){
-  const P=[
-    {id:'adm',nome:'Rotina / Administrativo',cor:'#64748B'},
-    {id:'os',nome:'Ordens de Serviço',cor:'#EA580C'},
-    {id:'ptu',nome:'OS 425960 · PTU A400',cor:'#8B5CF6'},
-    {id:'pac',nome:'Pacotes',cor:'#CA8A04'},
-    {id:'mat',nome:'TNUMM / Materiais',cor:'#0284C7'},
-    {id:'pre',nome:'Prestadores',cor:'#DB2777'},
-    {id:'par',nome:'Parametrizações Tasy',cor:'#00995D'},
-    {id:'pag',nome:'Pagamentos',cor:'#0D9488'},
-    {id:'aud',nome:'Auditoria de contas',cor:'#4F46E5'},
-    {id:'udb',nome:'Unimed do Brasil',cor:'#2563EB'},
-    {id:'doc',nome:'Documentação / Manuais',cor:'#65A30D'}
-  ];
   const t0=today();
-  const st={v:1,
+  const st={v:4,
     settings:{titulo:'Meu Trabalho 2027',nome:'Felipe Silva',cargo:'Analista de Regras e Parametrização',empresa:'Unimed São Carlos',
       inicio:'08:00',jornada:'08:48',almocoIni:'12:00',almocoFim:'13:00',jornadaNova:'08:24',jornadaNovaDesde:'2026-12-16',folga:20,maxGrandes:3,
       hoDias:[2,3],hoSextaTarde:true,hoSextaRef:'2026-12-04',pico:'manhã',theme:'dark',rotinasDesde:t0,
       modeloEnc:'Prezado(a) {solicitante},\n\nConsiderando que não houve retorno à OS {os} ({assunto}) desde {desde}, estamos encerrando esta Ordem de Serviço.\nCaso a demanda ainda seja necessária, gentileza abrir uma nova OS com as informações solicitadas.\n\nAtenciosamente,\n{nome}\nRegras e Parametrização · Unimed São Carlos'},
-    projetos:P,tarefas:[],gen:{},reunioes:[],pendencias:[],tempo:{},inbox:[],hoOverride:{},
-    marcos:[
-      {id:uid(),titulo:'Banco de horas',data:'2027-09-06'},
-      {id:uid(),titulo:'Férias (08 a 22/09)',data:'2027-09-08'},
-      {id:uid(),titulo:'Volta das férias',data:'2027-09-23'}
-    ],
-    rotinas:[
-      {id:'r-outlook',titulo:'Triagem Outlook/Teams (08h · 13h · 16h30)',projetoId:'adm',prioridade:'media',tipo:'E-mail/Mensagem',estimativa:40,freq:'diaria',dias:[1,2,3,4,5],ativo:true,
-        checklist:['08h · mover e-mails de OS para a pasta "OS"','08h · boletins de Regulação em Saúde → pasta "Unimed do Brasil"','08h · excluir Unica e "finaliza certificação" do PTU','08h · apagar duplicados (Agência de Notícias / Eventos Unimed)','13h · revisar Caixa de Entrada e Teams','16h30 · zerar Caixa de Entrada e Teams']},
-      {id:'r-ponto',titulo:'Registrar ponto e conferir banco de horas',projetoId:'adm',prioridade:'alta',tipo:'Execução',estimativa:5,freq:'diaria',dias:[1,2,3,4,5],ativo:true,
-        checklist:['Entrada','Saída para o almoço','Volta do almoço','Saída','Conferir saldo do banco de horas']},
-      {id:'r-osab',titulo:'Revisar OS em aberto e cobrar retorno',projetoId:'os',prioridade:'alta',tipo:'OS',estimativa:30,freq:'diaria',dias:[1,2,3,4,5],ativo:true,
-        checklist:['Conferir OS aguardando retorno (aba Pendências)','Cobrar solicitantes / TI','Encerrar OS sem retorno com o modelo padrão','Atualizar a aba Pendências']},
-      {id:'r-plan',titulo:'Planejamento da semana (15 min)',projetoId:'adm',prioridade:'alta',tipo:'Execução',estimativa:15,freq:'semanal',dias:[1],ativo:true,
-        checklist:['Revisar atrasados e pendências','Distribuir tarefas grandes (máx. 3 por dia)','Tarefas de foco nos dias de home office']},
-      {id:'r-rev',titulo:'Revisão semanal (30 min)',projetoId:'adm',prioridade:'alta',tipo:'Documento/Relatório',estimativa:30,freq:'semanal',dias:[5],ativo:true,
-        checklist:['O que foi feito','O que atrasou e por quê','O que vai para a próxima semana','Lançar horas na aba Tempo de trabalho']},
-      {id:'r-425960',titulo:'Acompanhar OS 425960 (PTU A400) com a TI',projetoId:'ptu',prioridade:'alta',tipo:'Follow-up',estimativa:20,os:'425960',freq:'semanal',dias:[4],ativo:true,checklist:[],
-        nota:'Dia da semana a confirmar (padrão: quinta).'},
-      {id:'r-a400',titulo:'PTU A400 · gerar e validar arquivo para a Unimed do Brasil',projetoId:'ptu',prioridade:'urgente',tipo:'Execução',estimativa:120,freq:'mensal',diaMes:5,ativo:true,
-        checklist:['Gerar o arquivo PTU A400','Validar com a referência do envio correto de 05/10/2026','Enviar para a Unimed do Brasil','Registrar na OS 425960'],nota:'Periodicidade a confirmar (padrão: mensal, dia 5).'},
-      {id:'r-a900',titulo:'Carga TNUMM A900 (MATMED)',projetoId:'mat',prioridade:'alta',tipo:'Execução',estimativa:60,freq:'mensal',diaMes:10,ativo:false,
-        checklist:['Preparar a carga','Enviar A900','Conferir retorno'],nota:'Periodicidade a confirmar — rotina pausada até você definir.'}
-    ]};
-  // próximos 8 dias úteis a partir de hoje
-  const W=[];let d=nextWork(t0);while(W.length<8){W.push(d);d=addWork(d,1)}
-  const T=(i,titulo,projetoId,prioridade,tipo,estimativa,extra={})=>st.tarefas.push(Object.assign({id:uid(),titulo,projetoId,prioridade,tipo,estimativa,status:'afazer',data:i===null?'':W[i],prazo:'',os:'',solicitante:'',checklist:[],obs:'',criadaEm:t0},extra));
-  const ck=a=>a.map(t=>({t,ok:false}));
-  T(0,'Mapear todas as OS em aberto no Tasy e lançar em Pendências','os','alta','OS',60,{checklist:ck(['Listar OS abertas no Tasy','Separar as que aguardam solicitante / TI','Cadastrar cada uma em Pendências com data de cobrança'])});
-  T(0,'Ajustar as regras do Outlook para os e-mails que escapam','adm','alta','E-mail/Mensagem',45,{checklist:ck(['Regra: OS → pasta "OS"','Regra: Regulação em Saúde → "Unimed do Brasil"','Regra: excluir Unica / "finaliza certificação"','Regra: duplicados Agência de Notícias / Eventos Unimed']),obs:'Ataca o que mais atrapalha hoje: e-mails soltos na Caixa de Entrada.'});
-  T(1,'Fila de parametrizações no Tasy (beneficiário x prestador, lançamento e apresentação automática, bloqueio de múltiplas realizações)','par','alta','Parametrização',120);
-  T(1,'Prestadores: cadastros de procedimentos e alterações de critério de pagamento pendentes','pre','media','Execução',60);
-  T(2,'Pagamento de anestesistas e Relatório 3106 (Fluxo Grade Contábil)','pag','alta','Documento/Relatório',90);
-  T(2,'Manual: documentar o encerramento de OS sem retorno','doc','baixa','Documento/Relatório',45);
-  T(3,'Pacotes: levantar reajustes pendentes, Vascular e ajustes por liminar judicial','pac','alta','Execução',90,{checklist:ck(['Reajustes pendentes','Pacotes Vascular','Valores por liminar judicial'])});
-  T(4,'Classificar materiais pendentes (TNUMM, OPME, preço SIMPRO)','mat','media','Parametrização',90);
-  T(4,'Confirmar com o Carlos como fica o horário na escala 5x2','adm','alta','Follow-up',15,{solicitante:'Carlos',prazo:'2026-12-15'});
-  T(5,'Manual de Regras e Parametrização: lançamento automático e apresentação automática','doc','media','Documento/Relatório',90);
-  T(5,'Preparar as ferramentas HTML para o próximo reajuste (percentual e data fixos)','pac','media','Execução',60);
-  T(6,'Prestadores: revisar casos PF→PJ e regra no Prestador Pagamento','pre','media','Parametrização',60);
-  T(6,'Liberações: reconhecimento facial e desabilitar token (cartão magnético)','adm','media','Atendimento',30);
-  T(7,'Auditoria de contas/sinistros: fila da semana','aud','media','Execução',90);
-  T(7,'Ajuste de percentual de prestador: pedidos pendentes','pre','baixa','Parametrização',45);
-  T(null,'Acompanhar boletins de Regulação em Saúde da Unimed do Brasil','udb','baixa','Documento/Relatório',30);
-  st.pendencias.push({id:uid(),quem:'TI',oque:'PTU A400 · retorno da OS',os:'425960',desde:t0,cobrar:W[1],obs:'',resolvida:false,cobrancas:[]});
+    projetos:[],tarefas:agendaTasks(),gen:{},reunioes:[],pendencias:[],tempo:{},inbox:[],hoOverride:{},marcos:[],rotinas:[]};
   return migrate(st);
 }
 const SUBS=[
@@ -384,6 +354,12 @@ function migrate(s){
     s.pendencias.forEach(p=>{p.area=p.area||'unimed'});
     s.marcos=(s.marcos||[]).filter(m=>!/escala\s*5x2/i.test(m.titulo));
     s.v=3;
+  }
+  if(s.v<4){
+    // começa de novo com a agenda atual (os lançamentos anteriores são descartados)
+    s.tarefas=agendaTasks();s.rotinas=[];s.gen={};s.pendencias=[];s.marcos=[];s.reunioes=[];s.inbox=[];s.tempo={};
+    s.settings.rotinasDesde=today();
+    s.v=4;
   }
   return s;
 }
@@ -517,13 +493,14 @@ function calendar(){
   const [y,m]=UI.cal.split('-').map(Number),first=new Date(y,m-1,1);
   let start=ds(first);start=monday(start);
   const marks={};S.marcos.forEach(x=>{(marks[x.data]=marks[x.data]||{}).m=1});
+  S.tarefas.forEach(x=>{if(x.data&&!isDone(x)&&!x.rotinaId&&inArea(x))(marks[x.data]=marks[x.data]||{}).t=1});
   S.tarefas.forEach(x=>{if(x.prazo&&!isDone(x)&&inArea(x))(marks[x.prazo]=marks[x.prazo]||{}).p=1});
   let g='';['S','T','Q','Q','S','S','D'].forEach(d=>g+=`<div class="dn">${d}</div>`);
   for(let i=0;i<42;i++){const d=addD(start,i),mk=marks[d];if(i>=35&&pd(d).getMonth()!==m-1)break;
-    const tip=[...S.marcos.filter(x=>x.data===d).map(x=>x.titulo),...S.tarefas.filter(x=>x.prazo===d&&!isDone(x)&&inArea(x)).map(x=>'Prazo: '+x.titulo)].join('\n');
-    g+=`<div class="cd ${pd(d).getMonth()!==m-1?'out':''} ${isWork(d)?'':'we'} ${d===today()?'today':''}" data-act="calDay" data-d="${d}" title="${h(tip)}">${+d.slice(8)}${mk?`<span class="dots">${mk.m?'<i class="m"></i>':''}${mk.p?'<i></i>':''}</span>`:''}</div>`}
+    const tip=[...S.marcos.filter(x=>x.data===d).map(x=>x.titulo),...S.tarefas.filter(x=>x.data===d&&!isDone(x)&&!x.rotinaId&&inArea(x)).map(x=>(x.hora?x.hora+' ':'')+x.titulo),...S.tarefas.filter(x=>x.prazo===d&&!isDone(x)&&inArea(x)).map(x=>'Prazo: '+x.titulo)].join('\n');
+    g+=`<div class="cd ${pd(d).getMonth()!==m-1?'out':''} ${isWork(d)?'':'we'} ${d===today()?'today':''}" data-act="calDay" data-d="${d}" title="${h(tip)}">${+d.slice(8)}${mk?`<span class="dots">${mk.m?'<i class="m"></i>':''}${mk.p?'<i></i>':''}${mk.t?'<i class="t"></i>':''}</span>`:''}</div>`}
   return `<div class="cal"><div class="calh"><button class="icon" data-act="calNav" data-n="-1">‹</button><b>${MES[m-1][0].toUpperCase()+MES[m-1].slice(1)} de ${y}</b><button class="icon" data-act="calNav" data-n="1">›</button></div>
-    <div class="calg">${g}</div><div class="calleg"><span><i style="background:var(--accent)"></i>marco</span><span><i style="background:var(--yellow)"></i>prazo de tarefa</span><span>toque no dia para abrir a semana</span></div></div>`;
+    <div class="calg">${g}</div><div class="calleg"><span><i style="background:var(--accent)"></i>marco</span><span><i style="background:var(--muted)"></i>compromisso</span><span><i style="background:var(--yellow)"></i>prazo de tarefa</span><span>toque no dia para abrir a semana</span></div></div>`;
 }
 function tabs(){
   const T=[['plan','Planejamento semanal'],['proj','Projetos'],['rot','Rotinas'],['pen','Pendências / Follow-ups'],['est','Estatísticas'],['cfg','Ajustes']];
@@ -707,12 +684,6 @@ function vCfg(){
   const s=S.settings,inp=(k,l,type='text',extra='')=>`<div><label>${l}</label><input type="${type}" value="${h(s[k])}" data-input="set" data-k="${k}" ${extra}></div>`;
   return `<div class="sect"><h2>Ajustes</h2></div>
   <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">
-  <div class="panel"><h3>Itens a confirmar</h3><div class="note" style="margin-top:8px">Montei com valores padrão onde você marcou [confirmar]. Ajuste aqui e nas Rotinas:</div>
-    <ul class="small confirm-list" style="padding-left:18px;margin:0">
-      <li>Horário do almoço — padrão 12:00–13:00</li><li>Jornada na escala 5x2 (a partir de 16/12) — padrão 08:24 por dia (2h a menos por semana)</li>
-      <li>Dia do acompanhamento da OS 425960 — padrão quinta (aba Rotinas)</li><li>PTU A400 — padrão mensal, dia 5 (aba Rotinas)</li>
-      <li>Carga TNUMM A900 — rotina pausada até definir a periodicidade</li><li>Sextas de home office à tarde — alternância a partir de ${brY(s.hoSextaRef)}</li>
-      <li>Modelo de encerramento de OS — revise o texto abaixo</li><li>Outros prazos (próximo reajuste, fechamentos) — adicione em Marcos</li><li>Título do topo — padrão “Meu Trabalho 2027” (altere em Perfil)</li></ul></div>
   <div class="panel"><h3>Perfil</h3><div class="fg" style="margin-top:10px">${inp('titulo','Título')}${inp('nome','Nome')}${inp('cargo','Cargo')}${inp('empresa','Empresa')}</div></div>
   <div class="panel"><h3>Jornada</h3><div class="fg" style="margin-top:10px">${inp('inicio','Entrada','time')}${inp('jornada','Jornada atual (HH:MM)')}${inp('almocoIni','Almoço início','time')}${inp('almocoFim','Almoço fim','time')}${inp('folga','Folga para imprevistos (%)','number','min="0" max="60"')}${inp('jornadaNova','Nova jornada 5x2 (HH:MM)')}${inp('jornadaNovaDesde','A partir de','date')}${inp('maxGrandes','Máx. tarefas grandes por dia','number','min="1" max="10"')}${inp('pico','Período de maior rendimento')}</div>
     <p class="help">Disponível para planejar por dia = jornada − folga. Hoje: ${fmtMin(disponivel(today()))} de ${fmtMin(jornada(today()))}.</p></div>
@@ -883,7 +854,7 @@ const ACT={
   delMarco:async(el,id)=>{if(!await ask('Remover este marco?','Remover'))return;S.marcos=S.marcos.filter(m=>m.id!==id);save()},
   backup:()=>{if(window.IS_ARTIFACT)return ACT.backupCopy();const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='meu-trabalho-backup-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);toast('Backup gerado')},
   restore:()=>{const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=()=>{const f=i.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>restoreText(rd.result);rd.readAsText(f)};i.click()},
-  reset:async()=>{if(!await ask('Apagar TODOS os dados e recomeçar com o planejamento inicial?\nFaça um Backup antes, se quiser guardar.','Apagar tudo'))return;S=seed();save();toast('Recomeçado')}
+  reset:async()=>{if(!await ask('Apagar TODOS os dados e recomeçar só com a agenda importada?\nFaça um Backup antes, se quiser guardar.','Apagar tudo'))return;S=seed();save();toast('Recomeçado')}
 };
 const CHG={
   status:el=>{const t=task(el.dataset.id);setStatus(t,el.value);if(el.value==='concluido')toast('Concluída ✓ — estatísticas atualizadas');save()},
