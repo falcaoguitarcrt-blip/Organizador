@@ -95,6 +95,15 @@ header.top{display:grid;grid-template-columns:1fr 290px;gap:18px;background:var(
 .board{display:flex;gap:10px;overflow-x:auto;padding-bottom:10px;align-items:flex-start;scroll-snap-type:x proximity}
 .col{flex:1 0 250px;min-width:250px;max-width:340px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;min-height:220px;scroll-snap-align:start}
 .col.today{border-color:var(--accent)}
+.col.mini{flex:0 0 58px;min-width:58px;max-width:58px;padding:10px 4px;cursor:pointer;text-align:center;background:var(--panel2);display:flex;flex-direction:column;align-items:center;gap:6px;transition:border-color .15s}
+.col.mini:hover{border-color:var(--accent)}
+.col.mini .mv{writing-mode:vertical-rl;transform:rotate(180deg);font-family:Outfit,sans-serif;font-weight:600;font-size:14px;margin:4px 0;white-space:nowrap}
+.col.mini .mv small{font-weight:500;color:var(--muted);font-size:12px}
+.col.mini .mn{font-family:Outfit,sans-serif;font-size:12px;color:var(--muted)}
+.col.mini .md{display:flex;flex-direction:column;gap:4px;align-items:center}
+.col.mini .md i{width:9px;height:9px;border-radius:50%;display:block}
+.col.mini .md i.ok{opacity:.35}
+.col .rec{border:none;background:transparent;color:var(--muted);font-size:12px;padding:0 4px;margin-left:6px}
 .col.drop{outline:2px dashed var(--accent);outline-offset:-3px;background:var(--accent-soft)}
 .dh{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:14px}
 .dh .dt{color:var(--muted);font-weight:500;font-size:12px}
@@ -382,7 +391,7 @@ function migrate(s){
 /* ============ estado ============ */
 function load(){try{const r=localStorage.getItem(KEY);if(r)return migrate(JSON.parse(r))}catch(e){}return null}
 let S=load()||seed();
-let UI={tab:'plan',week:weekIdx(today()),view:'dias',dayD:today(),filtro:'',area:'',mes:today().slice(0,7),rot:true,tempoDay:nextWork(today())>addD(monday(today()),4)?monday(today()):(isWork(today())?today():monday(today())),cal:today().slice(0,7),open:{}};
+let UI={tab:'plan',week:weekIdx(today()),view:'dias',dayD:today(),exp:{},filtro:'',area:'',mes:today().slice(0,7),rot:true,tempoDay:nextWork(today())>addD(monday(today()),4)?monday(today()):(isWork(today())?today():monday(today())),cal:today().slice(0,7),open:{}};
 try{Object.assign(UI,JSON.parse(localStorage.getItem(UIKEY)||'{}'),{week:weekIdx(today()),open:{}})}catch(e){}
 if(!['plan','pen','cfg'].includes(UI.tab))UI.tab='plan';UI.rot=true;UI.filtro='';
 function save(render=true){try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(UIKEY,JSON.stringify({tab:UI.tab,view:UI.view,filtro:UI.filtro,area:UI.area,rot:UI.rot}))}catch(e){toast('Não foi possível salvar no navegador — faça um Backup.')}if(render)draw()}
@@ -560,11 +569,15 @@ function vPlan(){
   else if(UI.view==='dias'){
     const days=[0,1,2,3,4].map(i=>addD(ws,i));
     const fds=UI.area&&UI.area!=='unimed';[5,6].forEach(i=>{const d=addD(ws,i);if(fds||S.tarefas.some(t=>t.data===d&&visible(t)))days.push(d)});
+    const curWk=UI.week===weekIdx(today());
     body=days.map(d=>{
       const ts=S.tarefas.filter(t=>t.data===d&&visible(t)).sort(sortTasks);
+      const past=curWk&&d<today();
+      if(past&&!UI.exp[d]){const dn=ts.filter(isDone).length;
+        return `<section class="col mini" data-drop-date="${d}" data-act="expDay" data-d="${d}" title="Clique para expandir ${DOWL[dow(d)]} ${br(d)}"><span class="mn">${ts.length?dn+'/'+ts.length:'–'}</span><span class="mv">${DOW[dow(d)]} <small>${br(d)}</small></span><span class="md">${ts.slice(0,6).map(t=>`<i class="${isDone(t)?'ok':''}" style="background:${cardColor(t)}"></i>`).join('')}</span></section>`}
       const pl=plannedMin(d),disp=isWork(d)?disponivel(d):0,g=grandes(d),ho=hoOf(d),trab=!UI.area||UI.area==='unimed',vm=ts.reduce((a,t)=>a+(+t.estimativa||0),0);
       return `<section class="col ${d===today()?'today':''}" data-drop-date="${d}">
-        <div class="dh"><span>${DOWL[dow(d)]}</span><span class="dt">${br(d)}</span></div>
+        <div class="dh"><span>${DOWL[dow(d)]}</span><span class="dt">${br(d)}${past?`<button class="rec" data-act="expDay" data-d="${d}" title="Minimizar este dia">‹ recolher</button>`:''}</span></div>
         <div class="dmeta">${isWork(d)?`<span class="ho ${ho!=='none'?'on':''}" data-act="ho" data-d="${d}" title="Toque para alternar">${hoLabel[ho]}</span>`:''}
           <span>${trab?fmtMin(pl)+' / '+fmtMin(disp):fmtMin(vm)+' planejadas'}</span>${trab&&g>(+S.settings.maxGrandes||3)?`<span class="warn" title="Regra: no máximo ${S.settings.maxGrandes} tarefas grandes (≥1h) por dia">⚠ ${g} grandes</span>`:''}</div>
         ${trab?`<div class="load ${pl>disp?'over':''}"><div style="width:${disp?Math.min(100,pl/disp*100):0}%"></div></div>`:''}
@@ -788,6 +801,7 @@ const ACT={
   calDay:el=>{UI.week=weekIdx(el.dataset.d);UI.mes=el.dataset.d.slice(0,7);UI.tab='plan';UI.dayD=el.dataset.d;draw._jump=true;save()},
   mesNav:el=>{const[y,m]=UI.mes.split('-').map(Number);UI.mes=ds(new Date(y,m-1+(+el.dataset.n),1)).slice(0,7);draw()},
   mesDay:el=>{const d=el.dataset.d;UI.week=weekIdx(d);UI.dayD=d;UI.view='dia';draw._jump=true;save()},
+  expDay:el=>{const d=el.dataset.d;UI.exp[d]=!UI.exp[d];draw()},
   setArea:el=>{UI.area=el.dataset.a;UI.filtro='';save()},
   theme:()=>{S.settings.theme=S.settings.theme==='light'?'dark':'light';save()},
   ho:el=>{const d=el.dataset.d,cyc={none:'full',full:'tarde',tarde:'none'};S.hoOverride[d]=cyc[hoOf(d)];save()},
