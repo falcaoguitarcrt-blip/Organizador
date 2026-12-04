@@ -384,7 +384,7 @@ function load(){try{const r=localStorage.getItem(KEY);if(r)return migrate(JSON.p
 let S=load()||seed();
 let UI={tab:'plan',week:weekIdx(today()),view:'dias',dayD:today(),filtro:'',area:'',mes:today().slice(0,7),rot:true,tempoDay:nextWork(today())>addD(monday(today()),4)?monday(today()):(isWork(today())?today():monday(today())),cal:today().slice(0,7),open:{}};
 try{Object.assign(UI,JSON.parse(localStorage.getItem(UIKEY)||'{}'),{week:weekIdx(today()),open:{}})}catch(e){}
-if(!['plan','proj','rot','pen','cfg'].includes(UI.tab))UI.tab='plan';
+if(!['plan','pen','cfg'].includes(UI.tab))UI.tab='plan';UI.rot=true;UI.filtro='';
 function save(render=true){try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(UIKEY,JSON.stringify({tab:UI.tab,view:UI.view,filtro:UI.filtro,area:UI.area,rot:UI.rot}))}catch(e){toast('Não foi possível salvar no navegador — faça um Backup.')}if(render)draw()}
 
 /* ============ regras de domínio ============ */
@@ -519,7 +519,7 @@ function calendar(){
     <div class="calg">${g}</div><div class="calleg"><span><i style="background:var(--accent)"></i>marco</span><span><i style="background:var(--muted)"></i>compromisso</span><span><i style="background:var(--yellow)"></i>prazo de tarefa</span><span>toque no dia para abrir a semana</span></div></div>`;
 }
 function tabs(){
-  const T=[['plan','Planejamento semanal'],['proj','Projetos'],['rot','Rotinas'],['pen','Pendências / Follow-ups'],['cfg','Ajustes']];
+  const T=[['plan','Planejamento semanal'],['pen','Pendências / Follow-ups'],['cfg','Ajustes']];
   return `<nav class="tabs">${T.map(([k,l])=>`<button class="tab ${UI.tab===k?'on':''}" data-act="tab" data-tab="${k}">${l}${k==='pen'&&pendCobrar().length?`<span class="bdg" style="background:var(--red);color:#fff">${pendCobrar().length}</span>`:''}</button>`).join('')}</nav>`;
 }
 function weekStrip(){
@@ -546,7 +546,7 @@ function card(t){
     ${late?`<button class="latebtn" data-act="replanOne" data-id="${t.id}">Atrasada (${br(t.data)}) · ↻ replanejar</button>`:''}
     <div class="cfoot"><select data-change="status" data-id="${t.id}" title="Status">${STATUS.map(s=>`<option value="${s[0]}" ${s[0]===t.status?'selected':''}>${s[1]}</option>`).join('')}</select>
       <select data-change="tipo" data-id="${t.id}" title="Tipo">${TIPOS.map(x=>`<option ${x===t.tipo?'selected':''}>${x}</option>`).join('')}</select></div>
-    <div class="cbtns"><button class="icon" data-act="editTask" data-id="${t.id}" title="Editar">✎</button><button class="icon" data-act="dupTask" data-id="${t.id}" title="Duplicar">⧉</button><button class="icon" data-act="makeRec" data-id="${t.id}" title="Tornar recorrente">↻</button><button class="icon danger" data-act="delTask" data-id="${t.id}" title="Excluir">✕</button></div>
+    <div class="cbtns"><button class="icon" data-act="editTask" data-id="${t.id}" title="Editar">✎</button><button class="icon" data-act="dupTask" data-id="${t.id}" title="Duplicar">⧉</button><button class="icon danger" data-act="delTask" data-id="${t.id}" title="Excluir">✕</button></div>
   </div>`;
 }
 function vPlan(){
@@ -582,8 +582,6 @@ function vPlan(){
   return `${mes?'':weekStrip()}
     <div class="toolbar">${mes?`<button class="icon" data-act="mesNav" data-n="-1" title="Mês anterior">‹</button><b class="disp">${MES[rm0-1][0].toUpperCase()+MES[rm0-1].slice(1)} de ${ry0}</b><button class="icon" data-act="mesNav" data-n="1" title="Próximo mês">›</button>`:`<b class="disp">Semana ${UI.week+1} · ${br(ws)} a ${br(addD(ws,6))}</b>`}
       <div class="seg"><button class="${UI.view==='dia'?'on':''}" data-act="view" data-v="dia">Dia</button><button class="${UI.view==='dias'?'on':''}" data-act="view" data-v="dias">Dias da semana</button><button class="${UI.view==='kanban'?'on':''}" data-act="view" data-v="kanban">Kanban</button><button class="${UI.view==='mes'?'on':''}" data-act="view" data-v="mes">Mês</button></div>
-      <select data-change="filtro">${projOptions(UI.filtro,'Todos os projetos',false,null,UI.area)}</select>
-      <label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--text)"><input type="checkbox" data-change="rot" ${UI.rot?'checked':''}> Mostrar rotinas</label>
       <button class="sm" data-act="goToday">Hoje</button>
       <span class="grow"></span>
       <span class="muted small">${fmtMin(min)} planejadas · ${dn}/${tot} concluídas · arraste pelo ⠿ · ${matchMedia('(pointer:coarse)').matches?'toque e segure':'botão direito'} para mais opções</span></div>
@@ -713,7 +711,6 @@ function taskForm(t,ctx={}){
   modal(`<h2>${n?'Nova tarefa':'Editar tarefa'}</h2><form class="fg" onsubmit="return false">
     <div class="full"><label>Título</label><input name="titulo" value="${h(t.titulo)}" required></div>
     <div><label>Área</label>${areaSel(areaOf(t))}</div>
-    <div><label>Projeto</label><select name="projetoId" data-change="projArea">${projOptions(t.projetoId,'— Sem projeto')}</select></div>
     <div><label>Prioridade</label>${sel('prioridade',PRIO,t.prioridade)}</div>
     <div><label>Status</label>${sel('status',STATUS,t.status)}</div>
     <div><label>Tipo</label>${sel('tipo',TIPOS.map(x=>[x,x]),t.tipo)}</div>
@@ -727,7 +724,7 @@ function taskForm(t,ctx={}){
     <div class="full"><label>Observações</label><textarea name="obs">${h(t.obs)}</textarea></div>
     <div class="full"><label>Links e anexos (um por linha · Nome | endereço)</label><textarea name="links" placeholder="Planilha de pacotes | https://...&#10;\\servidor\pasta\manual.docx">${h(linksToText(t.links))}</textarea><div class="help">Endereços web abrem em nova aba; caminhos de pasta/arquivo ficam com botão de copiar.</div></div>
     ${n?'':`<div class="full"><label>Histórico</label>${histHtml(t)}</div>`}
-    ${t.rotinaId?`<div class="full help">Cartão gerado pela rotina “${h(S.rotinas.find(r=>r.id===t.rotinaId)?.titulo||'')}”.</div>`:`<label class="full" style="display:flex;gap:6px;align-items:center;color:var(--text)"><input type="checkbox" name="rec"> Tornar recorrente (abre o cadastro de rotina ao salvar)</label>`}
+    ${t.rotinaId?`<div class="full help">Cartão gerado por uma rotina.</div>`:''}
   </form><div class="mfoot">${n?'':`<button class="danger" data-act="delTask" data-id="${t.id}">Excluir</button><span style="flex:1"></span>`}<button data-act="closeModal">Cancelar</button><button class="pri" data-act="saveTask">Salvar</button></div>`);
 }
 function rotForm(r,fromTask){
@@ -806,7 +803,7 @@ const ACT={
   closeModal:()=>closeModal(),
   saveTask:()=>{const f=F(),c=modal.ctx;if(!f.titulo.value.trim())return toast('Dê um título à tarefa');
     let t=c.id?task(c.id):{id:uid(),criadaEm:today(),checklist:[],log:[]};
-    const nv={titulo:f.titulo.value.trim(),projetoId:f.projetoId.value,area:f.projetoId.value?areaOfProj(f.projetoId.value):f.area.value,prioridade:f.prioridade.value,tipo:f.tipo.value,os:f.os.value.trim(),data:f.data.value,hora:f.hora.value,prazo:f.prazo.value,estimativa:+f.estimativa.value||0,solicitante:f.solicitante.value.trim(),checklist:textToCk(f.checklist.value),obs:f.obs.value,links:textToLinks(f.links.value)};
+    const nv={titulo:f.titulo.value.trim(),projetoId:t.projetoId||'',area:f.area.value,prioridade:f.prioridade.value,tipo:f.tipo.value,os:f.os.value.trim(),data:f.data.value,hora:f.hora.value,prazo:f.prazo.value,estimativa:+f.estimativa.value||0,solicitante:f.solicitante.value.trim(),checklist:textToCk(f.checklist.value),obs:f.obs.value,links:textToLinks(f.links.value)};
     if(c.id){const ch=[];const fd=(k,l,fm=x=>x||'—')=>{if((t[k]||'')!==(nv[k]||''))ch.push(l+' '+fm(t[k])+' → '+fm(nv[k]))};
       fd('data','dia',x=>x?br(x):'sem dia');fd('hora','horário');fd('prazo','prazo',x=>x?br(x):'—');fd('prioridade','prioridade',x=>prio(x)[1]);fd('projetoId','projeto',x=>projLabel(x));fd('area','área',x=>areaInfo(x||'unimed')[1]);
       if(t.titulo!==nv.titulo)ch.push('título');if(+t.estimativa!==nv.estimativa)ch.push('tempo '+fmtMin(t.estimativa)+' → '+fmtMin(nv.estimativa));if(linksToText(t.links)!==linksToText(nv.links))ch.push('links');if(ckToText(t.checklist)!==ckToText(nv.checklist))ch.push('checklist');if((t.obs||'')!==nv.obs)ch.push('observações');
@@ -814,9 +811,9 @@ const ACT={
     else logT(t,'Criada');
     Object.assign(t,nv);setStatus(t,f.status.value);if(!c.id)S.tarefas.push(t);
     if(c.inbox)S.inbox=S.inbox.filter(n=>n.id!==c.inbox);
-    const rec=f.rec&&f.rec.checked;closeModal();
+    closeModal();
     if(t.data&&t.data>=weekStart(0))UI.week=weekIdx(t.data);
-    save();toast('Tarefa salva');if(rec)rotForm(null,t)},
+    save();toast('Tarefa salva')},
   newRot:()=>rotForm(),
   editRot:(el,id)=>rotForm(S.rotinas.find(r=>r.id===id)),
   saveRot:()=>{const f=F(),c=modal.ctx;if(!f.titulo.value.trim())return toast('Dê um título à rotina');
@@ -886,7 +883,7 @@ function ctxHtml(kind,id){
     <div class="cxl">Status</div><div class="cxrow">${STATUS.map(s=>`<button class="${t.status===s[0]?'on':''}" data-act="ctxStatus" data-id="${id}" data-s="${s[0]}"><i style="background:${s[2]}"></i>${s[1]}</button>`).join('')}</div>
     <div class="cxl">Prioridade</div><div class="cxrow">${PRIO.map(p=>`<button class="${t.prioridade===p[0]?'on':''}" data-act="ctxPrio" data-id="${id}" data-p="${p[0]}"><i style="background:${p[2]}"></i>${p[1]}</button>`).join('')}</div>
     <div class="cxl">Mover para</div><div class="cxrow">${[['hoje','Hoje'],['amanha','Amanhã'],['seg','Próxima segunda'],['sem','Sem dia']].map(m=>`<button data-act="ctxMove" data-id="${id}" data-to="${m[0]}">${m[1]}</button>`).join('')}</div><hr>
-    ${b('dupTask','⧉ Duplicar')}${t.rotinaId?'':b('makeRec','↻ Tornar recorrente')}${b('copyTitle','📋 Copiar título')}<hr>${b('delTask','✕ Excluir','class="dangerx"')}`}
+    ${b('dupTask','⧉ Duplicar')}${b('copyTitle','📋 Copiar título')}<hr>${b('delTask','✕ Excluir','class="dangerx"')}`}
   if(kind==='pen'){const p=S.pendencias.find(x=>x.id===id);if(!p)return '';
     return `<div class="cxh" title="${h(p.oque)}">${h(p.oque)}</div>${b('editPen','✎ Editar')}${p.resolvida?b('penReabrir','↺ Reabrir'):b('penCobrei','✓ Cobrei hoje')+b('penResolver','✔ Marcar como resolvida')+b('penCopiar','⧉ Copiar mensagem de encerramento')}${b('toggleCard',UI.open[id]?'▴ Fechar histórico':'▾ Ver histórico')}<hr>${b('delPen','✕ Excluir','class="dangerx"')}`}
   if(kind==='rot'){const r=S.rotinas.find(x=>x.id===id);if(!r)return '';
