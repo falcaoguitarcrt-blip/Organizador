@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0E1116;--panel:#151A21;--panel2:#1C232C;--line:#29313C;--text:#E7EBF0;--muted:#8D97A6;--accent:#1DB57A;--accent-ink:#04140D;--accent-soft:rgba(29,181,122,.14);--red:#F05252;--red-soft:rgba(240,82,82,.13);--yellow:#E3B008;--yellow-soft:rgba(227,176,8,.14);--green:#31C48D;--green-soft:rgba(49,196,141,.14);--blue:#3F83F8;--purple:#9061F9;--shadow:0 10px 30px rgba(0,0,0,.4);color-scheme:dark}
-:root[data-theme=light]{--bg:#F3F5F8;--panel:#FFFFFF;--panel2:#F1F4F8;--line:#E0E5EC;--text:#111827;--muted:#64708A;--accent:#00995D;--accent-ink:#FFFFFF;--accent-soft:rgba(0,153,93,.10);--red:#D92D20;--red-soft:rgba(217,45,32,.09);--yellow:#B54708;--yellow-soft:rgba(220,150,10,.13);--green:#067647;--green-soft:rgba(6,118,71,.10);--blue:#1D4ED8;--purple:#6D28D9;--shadow:0 10px 30px rgba(16,24,40,.12);color-scheme:light}
+:root{--bg:#0E1116;--panel:#151A21;--panel2:#1C232C;--line:#29313C;--text:#E7EBF0;--muted:#8D97A6;--accent:#4DA3FF;--accent-ink:#04101F;--accent-soft:rgba(77,163,255,.15);--red:#F05252;--red-soft:rgba(240,82,82,.13);--yellow:#E3B008;--yellow-soft:rgba(227,176,8,.14);--green:#31C48D;--green-soft:rgba(49,196,141,.14);--blue:#3F83F8;--purple:#9061F9;--shadow:0 10px 30px rgba(0,0,0,.4);color-scheme:dark}
+:root[data-theme=light]{--bg:#F3F5F8;--panel:#FFFFFF;--panel2:#F1F4F8;--line:#E0E5EC;--text:#111827;--muted:#64708A;--accent:#1A73E8;--accent-ink:#FFFFFF;--accent-soft:rgba(26,115,232,.10);--red:#D92D20;--red-soft:rgba(217,45,32,.09);--yellow:#B54708;--yellow-soft:rgba(220,150,10,.13);--green:#067647;--green-soft:rgba(6,118,71,.10);--blue:#1D4ED8;--purple:#6D28D9;--shadow:0 10px 30px rgba(16,24,40,.12);color-scheme:light}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 'DM Sans',system-ui,-apple-system,sans-serif;-webkit-text-size-adjust:100%}
 h1,h2,h3,h4,.tag,.ptag,button,.tab,.disp,.wk,.dh{font-family:'Outfit',system-ui,sans-serif}
@@ -388,7 +388,7 @@ if(!['plan','proj','rot','pen','cfg'].includes(UI.tab))UI.tab='plan';
 function save(render=true){try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(UIKEY,JSON.stringify({tab:UI.tab,view:UI.view,filtro:UI.filtro,area:UI.area,rot:UI.rot}))}catch(e){toast('Não foi possível salvar no navegador — faça um Backup.')}if(render)draw()}
 
 /* ============ regras de domínio ============ */
-const AREAS=[['unimed','Unimed São Carlos','#00995D'],['pessoal','Vida pessoal','#2563EB'],['lazer','Área de Lazer','#D97706'],['igreja','Igreja','#7C3AED']];
+const AREAS=[['unimed','Unimed São Carlos','#1A73E8'],['pessoal','Vida pessoal','#0D9488'],['lazer','Área de Lazer','#D97706'],['igreja','Igreja','#7C3AED']];
 const areaInfo=k=>AREAS.find(a=>a[0]===k)||AREAS[0];
 const hasProj=id=>!!id&&S.projetos.some(p=>p.id===id);
 const areaOfProj=id=>{const p=S.projetos.find(x=>x.id===id);const t=p&&p.parentId?S.projetos.find(x=>x.id===p.parentId):p;return (t&&t.area)||'unimed'};
