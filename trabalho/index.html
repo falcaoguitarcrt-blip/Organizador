@@ -89,7 +89,7 @@ header.top{display:grid;grid-template-columns:1fr 290px;gap:18px;background:var(
 #ctx .cxrow i{width:7px;height:7px;border-radius:50%;display:inline-block}
 #ctx hr{border:none;border-top:1px solid var(--line);margin:4px 0}
 .areaseg{flex-wrap:wrap;margin:8px 0 2px}.areaseg button{display:inline-flex;align-items:center;gap:6px}.areaseg i,.achip i{width:8px;height:8px;border-radius:50%;display:inline-block}
-.achip{display:inline-flex;align-items:center;gap:5px;font-family:Outfit,sans-serif;font-size:11px;font-weight:600;color:#fff;background:var(--ac);padding:1px 9px;border-radius:999px}.areaseg button.on{background:var(--ac,var(--accent));color:#fff}.areaseg button.on.all{color:var(--accent-ink)}.areaseg button.on i{background:#fff!important}
+.achip{display:inline-flex;align-items:center;gap:5px;font-family:Outfit,sans-serif;font-size:11px;font-weight:600;color:#fff;background:var(--ac);padding:1px 9px;border-radius:999px}.achip{color:var(--ai,#fff)}.areaseg button.on{background:var(--ac,var(--accent));color:var(--ai,#fff)}.areaseg button.on.all{color:var(--accent-ink)}.areaseg button.on i{background:currentColor!important}
 .toolbar select{width:auto}
 /* board */
 .board{display:flex;gap:10px;overflow-x:auto;padding-bottom:10px;align-items:flex-start;scroll-snap-type:x proximity}
@@ -388,14 +388,14 @@ if(!['plan','proj','rot','pen','cfg'].includes(UI.tab))UI.tab='plan';
 function save(render=true){try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(UIKEY,JSON.stringify({tab:UI.tab,view:UI.view,filtro:UI.filtro,area:UI.area,rot:UI.rot}))}catch(e){toast('Não foi possível salvar no navegador — faça um Backup.')}if(render)draw()}
 
 /* ============ regras de domínio ============ */
-const AREAS=[['unimed','Unimed São Carlos','#00995D'],['pessoal','Vida pessoal','#DC2626'],['lazer','Área de Lazer','#D97706'],['igreja','Igreja','#7C3AED']];
+const AREAS=[['unimed','Unimed São Carlos','#00995D'],['pessoal','Vida pessoal','#DC2626'],['lazer','Área de Lazer','#EAB308','#1F1500'],['igreja','Igreja','#EA580C']];
 const areaInfo=k=>AREAS.find(a=>a[0]===k)||AREAS[0];
 const hasProj=id=>!!id&&S.projetos.some(p=>p.id===id);
 const areaOfProj=id=>{const p=S.projetos.find(x=>x.id===id);const t=p&&p.parentId?S.projetos.find(x=>x.id===p.parentId):p;return (t&&t.area)||'unimed'};
 const areaOf=x=>hasProj(x.projetoId)?areaOfProj(x.projetoId):(x.area||'unimed');
 const inArea=x=>!UI.area||areaOf(x)===UI.area;
 const isTrab=x=>areaOf(x)==='unimed';
-const areaChip=x=>{const a=areaInfo(areaOf(x));return `<span class="achip" style="--ac:${a[2]}" title="${h(a[1])}">${h(a[1])}</span>`};
+const areaChip=x=>{const a=areaInfo(areaOf(x));return `<span class="achip" style="--ac:${a[2]};--ai:${a[3]||'#fff'}" title="${h(a[1])}">${h(a[1])}</span>`};
 const areaSel=v=>`<select name="area">${AREAS.map(a=>`<option value="${a[0]}" ${a[0]===v?'selected':''}>${h(a[1])}</option>`).join('')}</select>`;
 const proj=id=>S.projetos.find(p=>p.id===id)||{id:'',nome:'Sem projeto',cor:'#64748B'};
 const topId=id=>{const p=S.projetos.find(x=>x.id===id);return p&&p.parentId?p.parentId:id};
@@ -488,7 +488,7 @@ function header(){
   return `<header class="top"><div>
     <h1 class="ttl">${h(s.titulo)}</h1>
     <div class="sub">${h(s.nome)} · ${h(s.cargo)} · ${h(s.empresa)}</div>
-    <div class="seg areaseg"><button class="all ${!UI.area?'on':''}" data-act="setArea" data-a="">Todos</button>${AREAS.map(a=>`<button class="${UI.area===a[0]?'on':''}" style="--ac:${a[2]}" data-act="setArea" data-a="${a[0]}"><i style="background:${a[2]}"></i>${h(a[1])}</button>`).join('')}</div>
+    <div class="seg areaseg"><button class="all ${!UI.area?'on':''}" data-act="setArea" data-a="">Todos</button>${AREAS.map(a=>`<button class="${UI.area===a[0]?'on':''}" style="--ac:${a[2]};--ai:${a[3]||'#fff'}" data-act="setArea" data-a="${a[0]}"><i style="background:${a[2]}"></i>${h(a[1])}</button>`).join('')}</div>
     <div class="count"><span class="n">${+t.slice(8)}</span><span class="l"><b>${DOWL[dow(t)]}${dow(t)%6?'-feira':''}</b><br><span class="muted small">${MES[+t.slice(5,7)-1]} de ${t.slice(0,4)}</span></span></div>
     <div class="chips">
       ${isWork(t)?`<span class="chip"><b>${hoLabel[hoOf(t)]}</b></span>`:''}
