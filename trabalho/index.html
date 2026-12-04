@@ -224,6 +224,22 @@ form[data-freq=semanal] .f-sem,form[data-freq=mensal] .f-mes,form[data-freq=data
 .blk .bm{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .blk .grip{top:2px;right:2px}
 .card.ghost{position:fixed!important}
+.month{overflow-x:auto;padding-bottom:6px}
+.mwd,.mgrid{display:grid;grid-template-columns:repeat(7,minmax(108px,1fr));gap:6px;min-width:780px}
+.mwd div{font-family:Outfit,sans-serif;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding:0 4px 4px}
+.mc{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:5px;min-height:112px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.mc.we{background:var(--panel2)}.mc.out{opacity:.45}.mc.today{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.mc.drop{outline:2px dashed var(--accent);outline-offset:-3px;background:var(--accent-soft)}
+.mch{display:flex;align-items:center;justify-content:space-between}
+.mdn{border:none;background:transparent;font-family:Outfit,sans-serif;font-weight:700;font-size:14px;padding:2px 6px;border-radius:7px;color:var(--text)}
+.mc.today .mdn{background:var(--accent);color:var(--accent-ink)}
+.madd{opacity:0;font-size:15px;padding:0 6px}.mc:hover .madd{opacity:1}
+@media (pointer:coarse){.madd{opacity:.7}}
+.card.mi{margin:0;padding:3px 20px 3px 6px;border-left-width:3px;border-radius:7px;font-size:12px;line-height:1.3}
+.card.mi .mt{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.card.mi .grip{top:1px;right:1px;font-size:12px;padding:2px 3px}
+.card.mi.done .mt{text-decoration:line-through;opacity:.6}
+.mmore{border:none;background:transparent;color:var(--muted);font-size:11px;text-align:left;padding:1px 4px}
 .lnks{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .lnk{display:inline-flex;align-items:center;gap:3px;font-size:11px;padding:2px 8px;border-radius:99px;background:var(--panel);border:1px solid var(--line);color:var(--text);text-decoration:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:'DM Sans'}
 .lnk:hover{border-color:var(--accent);color:var(--accent)}
@@ -366,7 +382,7 @@ function migrate(s){
 /* ============ estado ============ */
 function load(){try{const r=localStorage.getItem(KEY);if(r)return migrate(JSON.parse(r))}catch(e){}return null}
 let S=load()||seed();
-let UI={tab:'plan',week:weekIdx(today()),view:'dias',dayD:today(),filtro:'',area:'',rot:true,tempoDay:nextWork(today())>addD(monday(today()),4)?monday(today()):(isWork(today())?today():monday(today())),cal:today().slice(0,7),open:{}};
+let UI={tab:'plan',week:weekIdx(today()),view:'dias',dayD:today(),filtro:'',area:'',mes:today().slice(0,7),rot:true,tempoDay:nextWork(today())>addD(monday(today()),4)?monday(today()):(isWork(today())?today():monday(today())),cal:today().slice(0,7),open:{}};
 try{Object.assign(UI,JSON.parse(localStorage.getItem(UIKEY)||'{}'),{week:weekIdx(today()),open:{}})}catch(e){}
 if(!['plan','proj','rot','pen','est','cfg'].includes(UI.tab))UI.tab='plan';
 function save(render=true){try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(UIKEY,JSON.stringify({tab:UI.tab,view:UI.view,filtro:UI.filtro,area:UI.area,rot:UI.rot}))}catch(e){toast('Não foi possível salvar no navegador — faça um Backup.')}if(render)draw()}
@@ -458,7 +474,7 @@ function replanejar(lista){
 function draw(){
   document.documentElement.dataset.theme=S.settings.theme||'dark';
   const ws=weekStart(UI.week);
-  ensureRoutines([0,1,2,3,4,5,6].map(i=>addD(ws,i)).concat(UI.tab!=='plan'?[nextWork(today())]:[]));
+  ensureRoutines([0,1,2,3,4,5,6].map(i=>addD(ws,i)).concat(UI.view==='mes'&&UI.tab==='plan'?Array.from({length:42},(_,i)=>addD(monday(UI.mes+'-01'),i)):[]).concat(UI.tab!=='plan'?[nextWork(today())]:[]));
   const board=document.querySelector('.board'),bl=board?board.scrollLeft:0,wl=document.querySelector('.weeks')?.scrollLeft,y=window.scrollY;
   $('#app').innerHTML=header()+tabs()+'<main>'+({plan:vPlan,proj:vProj,rot:vRot,pen:vPen,est:vStats,cfg:vCfg}[UI.tab]||vPlan)()+'</main>';
   const nb=document.querySelector('.board');if(nb){const tc=nb.querySelector('.col.today');if((draw._first||draw._jump)&&tc)nb.scrollLeft=tc.offsetLeft-nb.offsetLeft-8;else nb.scrollLeft=bl}draw._first=false;
@@ -534,11 +550,13 @@ function card(t){
   </div>`;
 }
 function vPlan(){
-  const ws=weekStart(UI.week),we=addD(ws,6);
-  const inWeek=S.tarefas.filter(t=>t.data>=ws&&t.data<=we&&visible(t));
+  const ws=weekStart(UI.week),we=addD(ws,6),mes=UI.view==='mes';
+  const [ry0,rm0]=UI.mes.split('-').map(Number),mIni=UI.mes+'-01',mFim=ds(new Date(ry0,rm0,0));
+  const inWeek=S.tarefas.filter(t=>t.data>=(mes?mIni:ws)&&t.data<=(mes?mFim:we)&&visible(t));
   const tot=inWeek.length,dn=inWeek.filter(isDone).length,min=inWeek.reduce((a,t)=>a+(+t.estimativa||0),0);
   let body='';
   if(UI.view==='dia'){body=vDay(ws)}
+  else if(mes){body=vMonth()}
   else if(UI.view==='dias'){
     const days=[0,1,2,3,4].map(i=>addD(ws,i));
     const fds=UI.area&&UI.area!=='unimed';[5,6].forEach(i=>{const d=addD(ws,i);if(fds||S.tarefas.some(t=>t.data===d&&visible(t)))days.push(d)});
@@ -561,15 +579,26 @@ function vPlan(){
     body=STATUS.map(([k,l,c])=>{const ts=pool.filter(t=>t.status===k).sort(sortTasks);
       return `<section class="col" data-drop-status="${k}"><div class="kh"><i style="background:${c}"></i>${l}<span>${ts.length}</span></div>${ts.map(card).join('')||'<div class="empty">Solte tarefas aqui</div>'}</section>`}).join('');
   }
-  return `${weekStrip()}
-    <div class="toolbar"><b class="disp">Semana ${UI.week+1} · ${br(ws)} a ${br(addD(ws,6))}</b>
-      <div class="seg"><button class="${UI.view==='dia'?'on':''}" data-act="view" data-v="dia">Dia</button><button class="${UI.view==='dias'?'on':''}" data-act="view" data-v="dias">Dias da semana</button><button class="${UI.view==='kanban'?'on':''}" data-act="view" data-v="kanban">Kanban</button></div>
+  return `${mes?'':weekStrip()}
+    <div class="toolbar">${mes?`<button class="icon" data-act="mesNav" data-n="-1" title="Mês anterior">‹</button><b class="disp">${MES[rm0-1][0].toUpperCase()+MES[rm0-1].slice(1)} de ${ry0}</b><button class="icon" data-act="mesNav" data-n="1" title="Próximo mês">›</button>`:`<b class="disp">Semana ${UI.week+1} · ${br(ws)} a ${br(addD(ws,6))}</b>`}
+      <div class="seg"><button class="${UI.view==='dia'?'on':''}" data-act="view" data-v="dia">Dia</button><button class="${UI.view==='dias'?'on':''}" data-act="view" data-v="dias">Dias da semana</button><button class="${UI.view==='kanban'?'on':''}" data-act="view" data-v="kanban">Kanban</button><button class="${UI.view==='mes'?'on':''}" data-act="view" data-v="mes">Mês</button></div>
       <select data-change="filtro">${projOptions(UI.filtro,'Todos os projetos',false,null,UI.area)}</select>
       <label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--text)"><input type="checkbox" data-change="rot" ${UI.rot?'checked':''}> Mostrar rotinas</label>
       <button class="sm" data-act="goToday">Hoje</button>
       <span class="grow"></span>
       <span class="muted small">${fmtMin(min)} planejadas · ${dn}/${tot} concluídas · arraste pelo ⠿ · ${matchMedia('(pointer:coarse)').matches?'toque e segure':'botão direito'} para mais opções</span></div>
-    ${UI.view==='dia'?body:`<div class="board">${body}</div>`}`;
+    ${UI.view==='dia'||mes?body:`<div class="board">${body}</div>`}`;
+}
+function vMonth(){
+  const [y,m]=UI.mes.split('-').map(Number),start=monday(UI.mes+'-01'),last=ds(new Date(y,m,0));
+  const mi=t=>`<div class="card mi ${isDone(t)?'done':''} ${isLate(t)?'late':''}" data-id="${t.id}" style="--c:${cardColor(t)}" title="${h((t.hora?t.hora+' · ':'')+t.titulo)}"><span class="grip" data-grip title="Arrastar">⠿</span><span class="mt" data-act="editTask" data-id="${t.id}">${t.hora?`<b>${h(t.hora)}</b> `:''}${h(t.titulo)}</span></div>`;
+  let c='';
+  for(let i=0;i<42;i++){const d=addD(start,i);if(i%7===0&&d>last)break;
+    const ts=S.tarefas.filter(t=>t.data===d&&visible(t)).sort(sortTasks);
+    c+=`<div class="mc ${d.slice(0,7)!==UI.mes?'out':''} ${isWork(d)?'':'we'} ${d===today()?'today':''}" data-drop-date="${d}">
+      <div class="mch"><button class="mdn" data-act="mesDay" data-d="${d}" title="Abrir este dia">${+d.slice(8)}</button><button class="icon madd" data-act="newTask" data-d="${d}" title="Nova tarefa neste dia">+</button></div>
+      ${ts.slice(0,4).map(mi).join('')}${ts.length>4?`<button class="mmore" data-act="mesDay" data-d="${d}">+${ts.length-4} mais</button>`:''}</div>`}
+  return `<div class="month"><div class="mwd">${['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(x=>`<div>${x}</div>`).join('')}</div><div class="mgrid">${c}</div></div>`;
 }
 function vDay(ws){
   const days=[0,1,2,3,4,5,6].map(i=>addD(ws,i));
@@ -786,10 +815,12 @@ const ACT={
   rotToggle:(el,id)=>{const r=S.rotinas.find(x=>x.id===id);setRotAtivo(r,!r.ativo);toast(r.ativo?'Rotina ativada':'Rotina pausada')},
   tab:el=>{UI.tab=el.dataset.tab;save()},
   week:el=>{UI.week=+el.dataset.i;draw()},
-  goToday:()=>{UI.week=weekIdx(today());draw._jump=true;draw()},
+  goToday:()=>{UI.week=weekIdx(today());UI.mes=today().slice(0,7);draw._jump=true;draw()},
   view:el=>{UI.view=el.dataset.v;save()},
   calNav:el=>{const[y,m]=UI.cal.split('-').map(Number);const d=new Date(y,m-1+(+el.dataset.n),1);UI.cal=ds(d).slice(0,7);draw()},
-  calDay:el=>{UI.week=weekIdx(el.dataset.d);UI.tab='plan';UI.dayD=el.dataset.d;draw._jump=true;save()},
+  calDay:el=>{UI.week=weekIdx(el.dataset.d);UI.mes=el.dataset.d.slice(0,7);UI.tab='plan';UI.dayD=el.dataset.d;draw._jump=true;save()},
+  mesNav:el=>{const[y,m]=UI.mes.split('-').map(Number);UI.mes=ds(new Date(y,m-1+(+el.dataset.n),1)).slice(0,7);draw()},
+  mesDay:el=>{const d=el.dataset.d;UI.week=weekIdx(d);UI.dayD=d;UI.view='dia';draw._jump=true;save()},
   setArea:el=>{UI.area=el.dataset.a;UI.filtro='';save()},
   theme:()=>{S.settings.theme=S.settings.theme==='light'?'dark':'light';save()},
   ho:el=>{const d=el.dataset.d,cyc={none:'full',full:'tarde',tarde:'none'};S.hoOverride[d]=cyc[hoOf(d)];save()},
