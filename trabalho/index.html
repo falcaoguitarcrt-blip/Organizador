@@ -89,7 +89,7 @@ header.top{display:grid;grid-template-columns:1fr 290px;gap:18px;background:var(
 #ctx .cxrow i{width:7px;height:7px;border-radius:50%;display:inline-block}
 #ctx hr{border:none;border-top:1px solid var(--line);margin:4px 0}
 .areaseg{flex-wrap:wrap;margin:8px 0 2px}.areaseg button{display:inline-flex;align-items:center;gap:6px}.areaseg i,.achip i{width:8px;height:8px;border-radius:50%;display:inline-block}
-.achip{display:inline-flex;align-items:center;gap:5px;font-family:Outfit,sans-serif;font-size:11px;color:var(--muted)}
+.achip{display:inline-flex;align-items:center;gap:5px;font-family:Outfit,sans-serif;font-size:11px;font-weight:600;color:#fff;background:var(--ac);padding:1px 9px;border-radius:999px}.areaseg button.on{background:var(--ac,var(--accent));color:#fff}.areaseg button.on.all{color:var(--accent-ink)}.areaseg button.on i{background:#fff!important}
 .toolbar select{width:auto}
 /* board */
 .board{display:flex;gap:10px;overflow-x:auto;padding-bottom:10px;align-items:flex-start;scroll-snap-type:x proximity}
@@ -107,7 +107,7 @@ header.top{display:grid;grid-template-columns:1fr 290px;gap:18px;background:var(
 .warn{color:var(--yellow)}
 .empty{color:var(--muted);font-size:12.5px;text-align:center;padding:18px 6px;border:1px dashed var(--line);border-radius:10px}
 /* card */
-.card{position:relative;background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:11px;padding:8px 9px 8px 10px;margin-bottom:8px}
+.card{position:relative;background:color-mix(in srgb,var(--c) 12%,var(--panel2));border:1px solid color-mix(in srgb,var(--c) 28%,var(--line));border-left:5px solid var(--c);border-radius:11px;padding:8px 9px 8px 10px;margin-bottom:8px}
 .card.done{opacity:.55}
 .card.done .ctitle{text-decoration:line-through}
 .card.late{border-color:var(--red);border-left-color:var(--red);box-shadow:0 0 0 1px var(--red) inset}
@@ -395,13 +395,13 @@ const areaOfProj=id=>{const p=S.projetos.find(x=>x.id===id);const t=p&&p.parentI
 const areaOf=x=>hasProj(x.projetoId)?areaOfProj(x.projetoId):(x.area||'unimed');
 const inArea=x=>!UI.area||areaOf(x)===UI.area;
 const isTrab=x=>areaOf(x)==='unimed';
-const areaChip=x=>{const a=areaInfo(areaOf(x));return `<span class="achip" title="${h(a[1])}"><i style="background:${a[2]}"></i>${h(a[1])}</span>`};
+const areaChip=x=>{const a=areaInfo(areaOf(x));return `<span class="achip" style="--ac:${a[2]}" title="${h(a[1])}">${h(a[1])}</span>`};
 const areaSel=v=>`<select name="area">${AREAS.map(a=>`<option value="${a[0]}" ${a[0]===v?'selected':''}>${h(a[1])}</option>`).join('')}</select>`;
 const proj=id=>S.projetos.find(p=>p.id===id)||{id:'',nome:'Sem projeto',cor:'#64748B'};
 const topId=id=>{const p=S.projetos.find(x=>x.id===id);return p&&p.parentId?p.parentId:id};
 const projLabel=id=>{const p=proj(id);return p.parentId?proj(p.parentId).nome+' › '+p.nome:p.nome};
 const projColor=id=>{const p=proj(id);return p.parentId?proj(p.parentId).cor:p.cor};
-const cardColor=x=>hasProj(x.projetoId)?projColor(x.projetoId):areaInfo(areaOf(x))[2];
+const cardColor=x=>areaInfo(areaOf(x))[2];
 const tops=()=>S.projetos.filter(p=>!p.parentId);
 const kids=id=>S.projetos.filter(p=>p.parentId===id);
 const stLabel=k=>(STATUS.find(s=>s[0]===k)||['',k])[1];
@@ -488,7 +488,7 @@ function header(){
   return `<header class="top"><div>
     <h1 class="ttl">${h(s.titulo)}</h1>
     <div class="sub">${h(s.nome)} · ${h(s.cargo)} · ${h(s.empresa)}</div>
-    <div class="seg areaseg"><button class="${!UI.area?'on':''}" data-act="setArea" data-a="">Todos</button>${AREAS.map(a=>`<button class="${UI.area===a[0]?'on':''}" data-act="setArea" data-a="${a[0]}"><i style="background:${a[2]}"></i>${h(a[1])}</button>`).join('')}</div>
+    <div class="seg areaseg"><button class="all ${!UI.area?'on':''}" data-act="setArea" data-a="">Todos</button>${AREAS.map(a=>`<button class="${UI.area===a[0]?'on':''}" style="--ac:${a[2]}" data-act="setArea" data-a="${a[0]}"><i style="background:${a[2]}"></i>${h(a[1])}</button>`).join('')}</div>
     <div class="count"><span class="n">${+t.slice(8)}</span><span class="l"><b>${DOWL[dow(t)]}${dow(t)%6?'-feira':''}</b><br><span class="muted small">${MES[+t.slice(5,7)-1]} de ${t.slice(0,4)}</span></span></div>
     <div class="chips">
       ${isWork(t)?`<span class="chip"><b>${hoLabel[hoOf(t)]}</b></span>`:''}
